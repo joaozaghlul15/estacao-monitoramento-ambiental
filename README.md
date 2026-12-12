@@ -33,14 +33,13 @@ Hardware:
     Transistor NPN BC337 --> acionamento do buzzeer
     Botão 1 Tactavel --> Interação com o usuario (Silenciar o boozzer, mas apenas na faixa de temperatura que ele se encontra no momento do acionamento, sempre que muda de faixa ele reinicia)
     Botâo 2 Tactavel --> Interação com o Usuario (1 click <2s Alterna as informações apresentadas no OLED; 1 click =>5s reinicia e reconfigura o sensor de temperatura e imprimi uma mensagem de reinicialização)
-    Resistores de 1 kΩ (3U) --> Limmitação de corrente dos LEDs
+    Resistores de 220Ω (3U) --> Limmitação de corrente dos LEDs
     Resistor de 1 kΩ --> Limitação da corrente da base do transistor
-    Resistores de 4,7 kΩ (2 unidades) --> Pull-up do barramento I²C, se o mudulo nao possuir
-    Resistor de 100 kΩ --> Pull-down da base do transistor (ajuda a evitar que o transistor ligue involuntariamente e faça o buzzer emitir sons inesperados durante a inicialização do sistema.)
+    Resistores de 10 kΩ (2 unidades) --> Pull-up do barramento I²C, se o mudulo nao possuir
     2 Capacitores de 100 nF --> Desaclopamento da alimentação (1 para o conector do BME280 e 1 para o conector do OLED SSD1306)
     Capacitor de 10 µF --> Estabilização local da alimentação
     Headers fêmea 1×20 --> Conexão da Black Piill a PCB
-    Conectores para Sensore e Display --> Conexão dos modulos a PCB
+    
 
 Ferramentas de Desenvolvimento:
 
@@ -55,25 +54,38 @@ Ferramentas de Desenvolvimento:
 
 Organização do Repositorio:
 
-    estacao-monitoramento-ambiental/
+       estacao-monitoramento-ambiental/
     ├── docs/
     ├── firmware/
-    │   ├── drivers/
-    │   │   ├── bme280/
-    │   │   └── ssd1306/
-    │   ├── inc/
-    │   ├── linker/
-    │   ├── src/
-    │   └── startup/
+    │   ├── Makefile
+    │   ├── main.c
+    │   ├── startup.c
+    │   ├── stm32f411-flash.ld
+    │   ├── armv7m/    (nucleo Cortex-M: registradores, SysTick)
+    │   ├── stm32/     (registradores e drivers do chip)
+    │   ├── bsp/       (clock e mapa de pinos da placa)
+    │   ├── hal/       (API estilo Arduino e barramento I2C)
+    │   ├── drivers/   (LEDs, botoes, buzzer, BME280 e SSD1306)
+    │   ├── app/       (indice de calor, alertas e telas)
+    │   └── tests/     (testes executados no PC)
     ├── hardware/
     │   ├── pcb/
     │   └── schematic/
-    ├── tests/
     └── README.md
 
 Desenvolvimento:
 
 Mapa de Pinos do STM32:
+
+    PB6 --> I2C1 SCL (BME280 e SSD1306)
+    PB7 --> I2C1 SDA (BME280 e SSD1306)
+    PB0 --> Botao 1 (pull-up interno, ativo em GND)
+    PB1 --> Botao 2 (pull-up interno, ativo em GND)
+    PA1 --> LED Verde
+    PA2 --> LED Vermelho
+    PA3 --> LED Amarelo
+    PB8 --> Buzzer (via transistor BC337)
+    PA13 / PA14 --> SWDIO / SWCLK (gravacao e depuracao)
 
 Digrama de funcionamento do sistema:
 
