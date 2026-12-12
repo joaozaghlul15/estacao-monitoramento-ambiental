@@ -8,6 +8,7 @@ Equipe:
 
     João Pedro Sousa Zaghlul --> 12221EBI018
     Julia Barbosa Okuzono --> 12121EAU015
+    Ryan Carlos Bruno Oliveira --> 12221EAU002
 
 
 Funcionalidades Previstas:
@@ -81,7 +82,7 @@ Status do projeto:
     - [x] Criação do repositório GitHub.
     - [x] Configuração inicial do ambiente Ubuntu.
     - [x] Organização inicial das pastas.
-    - [ ] Desenvolvimento do esquemático eletrônico.
+    - [x] Desenvolvimento do esquemático eletrônico.
     - [ ] Desenvolvimento da PCB.
     - [ ] Implementação do firmware.
     - [ ] Integração dos componentes.
