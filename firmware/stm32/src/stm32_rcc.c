@@ -17,3 +17,32 @@ void stm32_rcc_enable_gpio(uint8_t port)
   (void)getreg32(STM32_RCC_BASE + STM32_RCC_AHB1ENR);
 }
 
+
+void stm32_rcc_enable_i2c1(void)
+{
+  modifyreg32(STM32_RCC_BASE + STM32_RCC_APB1ENR,
+              0,
+              RCC_APB1ENR_I2C1EN);
+
+  (void)getreg32(STM32_RCC_BASE + STM32_RCC_APB1ENR);
+}
+
+void stm32_rcc_reset_i2c1(void)
+{
+  modifyreg32(STM32_RCC_BASE + STM32_RCC_APB1RSTR,
+              0,
+              RCC_APB1RSTR_I2C1RST);
+
+  modifyreg32(STM32_RCC_BASE + STM32_RCC_APB1RSTR,
+              RCC_APB1RSTR_I2C1RST,
+              0);
+}
+
+void stm32_rcc_enable_syscfg(void)
+{
+  modifyreg32(STM32_RCC_BASE + STM32_RCC_APB2ENR,
+              0,
+              RCC_APB2ENR_SYSCFGEN);
+
+  (void)getreg32(STM32_RCC_BASE + STM32_RCC_APB2ENR);
+}

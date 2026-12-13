@@ -82,3 +82,40 @@ void stm32_gpio_write(uint8_t port, uint8_t pin, uint8_t value)
       putreg32(1U << (pin + 16), base + STM32_GPIO_BSRR);
     }
 }
+
+void stm32_gpio_config_af(uint8_t port, uint8_t pin, uint8_t af,
+                          uint8_t otype, uint8_t pull)
+{
+  uintptr_t base = stm32_gpio_base(port);
+
+  if (base == 0 || pin > 15 || af > 15 ||
+      otype > STM32_GPIO_OPENDRAIN || pull > STM32_GPIO_PULLDOWN)
+    {
+      return;
+    }
+
+  stm32_rcc_enable_gpio(port);
+
+  /* Primeiro a funcao alternativa, depois o tipo de saida e o pull, e so
+   * entao o MODER: quando o pino passa para o periferico ja esta tudo certo. */
+
+  modifyreg32(base + GPIO_AFR_REG(pin),
+              GPIO_AFR_MASK(pin),
+              (uint32_t)af << GPIO_AFR_SHIFT(pin));
+
+  modifyreg32(base + STM32_GPIO_OTYPER,
+              GPIO_OTYPER_OD(pin),
+              otype ? GPIO_OTYPER_OD(pin) : 0);
+
+  modifyreg32(base + STM32_GPIO_OSPEEDR,
+              3U << (pin * 2),
+              0);
+
+  modifyreg32(base + STM32_GPIO_PUPDR,
+              3U << (pin * 2),
+              (uint32_t)pull << (pin * 2));
+
+  modifyreg32(base + STM32_GPIO_MODER,
+              GPIO_MODER_MASK(pin),
+              GPIO_MODER_ALTFN << GPIO_MODER_SHIFT(pin));
+}

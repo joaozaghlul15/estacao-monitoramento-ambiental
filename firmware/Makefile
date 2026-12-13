@@ -166,7 +166,7 @@ clean:
 # codigo testado e executa. Se algum teste falha, o make para com erro.
 
 TESTCC = gcc
-TESTFLAGS = -Wall -Wextra -g $(addprefix -I,$(INCDIRS))
+TESTFLAGS = -Wall -Wextra -g $(addprefix -I,$(INCDIRS)) -Itests
 TESTDIR = $(OBJDIR)/test
 
 test:
@@ -175,4 +175,7 @@ test:
 	$(TESTDIR)/test_regops
 	$(TESTCC) $(TESTFLAGS) tests/test_delay.c hal/src/delay.c -o $(TESTDIR)/test_delay
 	$(TESTDIR)/test_delay
-
+	$(TESTCC) $(TESTFLAGS) tests/test_i2c_bus.c hal/src/i2c_bus.c -o $(TESTDIR)/test_i2c_bus
+	$(TESTDIR)/test_i2c_bus
+	$(TESTCC) $(TESTFLAGS) tests/test_mock_i2c_bus.c tests/mock_i2c_bus.c -o $(TESTDIR)/test_mock_i2c_bus
+	$(TESTDIR)/test_mock_i2c_bus
