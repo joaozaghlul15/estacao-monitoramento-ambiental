@@ -16,4 +16,9 @@ uint8_t digitalRead(uint8_t pin);
 void setup(void);
 void loop(void);
 
+
+/* Temporizacao */
+uint32_t millis(void);
+void delay(uint32_t ms);
+
 #endif /* __HAL_INC_ARDUINO_H */

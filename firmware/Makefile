@@ -173,4 +173,6 @@ test:
 	@mkdir -p $(TESTDIR)
 	$(TESTCC) $(TESTFLAGS) tests/test_regops.c -o $(TESTDIR)/test_regops
 	$(TESTDIR)/test_regops
+	$(TESTCC) $(TESTFLAGS) tests/test_delay.c hal/src/delay.c -o $(TESTDIR)/test_delay
+	$(TESTDIR)/test_delay
 
