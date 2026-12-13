@@ -1,9 +1,12 @@
+
 /****************************************************************************
- * Public Function Prototypes
+ * app/src/main.c
+ *
+ * Funcao principal do firmware.
  ****************************************************************************/
 
-void app_setup(void);
-void app_loop(void);
+#include "hal_init.h"
+#include "arduino.h"
 
 /****************************************************************************
  * Public Functions
@@ -11,11 +14,12 @@ void app_loop(void);
 
 int main(void)
 {
-  app_setup();
+  init();
+  setup();
 
   for (;;)
     {
-      app_loop();
+      loop();
     }
 
   return 0;

@@ -149,3 +149,18 @@ $(OBJDIR)/%.o: %.c
 # que utilizam esse header.
 
 -include $(DEPS)
+
+# Testes no PC
+TEST_CC = gcc
+
+.PHONY: test_regops test_delay
+
+test: test_regops test_delay
+
+test_regops:
+	$(TEST_CC) -std=c11 -Wall -Wextra -Iarmv7m/inc tests/test_regops.c -o /tmp/test_regops
+	/tmp/test_regops
+
+test_delay:
+	$(TEST_CC) -std=c11 -Wall -Wextra -Ihal/inc -Iarmv7m/inc tests/test_delay.c hal/src/delay.c -o /tmp/test_delay
+	/tmp/test_delay

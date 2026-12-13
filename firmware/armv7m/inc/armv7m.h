@@ -2,6 +2,7 @@
 #define __ARMV7M_INC_ARMV7M_H
 
 #include <stdint.h>
+#include "armv7m_nvic.h"
 
 /****************************************************************************
  * Pre-processor Definitions
