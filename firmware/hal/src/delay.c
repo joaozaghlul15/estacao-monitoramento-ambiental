@@ -42,7 +42,7 @@ void delay(uint32_t ms)
 {
   uint32_t start = millis();
 
-  while ((uint32_t)(millis() - start) < ms)
+   while ((uint32_t)(millis() - start) < ms)
     {
     }
 }
