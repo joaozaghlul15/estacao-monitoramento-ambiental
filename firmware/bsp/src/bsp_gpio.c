@@ -17,13 +17,13 @@ struct bsp_gpio_pin
 
 static const struct bsp_gpio_pin g_board_pins[] =
 {
-  {2, 13}, /* LED interno PC13 */
-  {0, 1},  /* LED verde PA1 */
-  {0, 2},  /* LED vermelho PA2 */
-  {0, 3},  /* LED amarelo PA3 */
-  {1, 0},  /* Botao PB0 */
-  {1, 1},  /* Botao PB1 */
-  {1, 8}   /* Buzzer PB8 */
+  [BOARD_PIN_LED_BUILTIN] = {2, 13}, /* LED interno PC13 */
+  [BOARD_PIN_LED_GREEN]   = {0, 1},  /* LED verde PA1 */
+  [BOARD_PIN_LED_RED]     = {0, 2},  /* LED vermelho PA2 */
+  [BOARD_PIN_LED_YELLOW]  = {0, 3},  /* LED amarelo PA3 */
+  [BOARD_PIN_BUTTON_1]    = {1, 0},  /* Botao PB0 */
+  [BOARD_PIN_BUTTON_2]    = {1, 1},  /* Botao PB1 */
+  [BOARD_PIN_BUZZER]      = {1, 8}   /* Buzzer PB8 */
 };
 
 /****************************************************************************

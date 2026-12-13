@@ -12,6 +12,11 @@
 #define BOARD_LED_ON          1
 #define BOARD_LED_OFF         0
 
+/* O LED da placa (PC13) acende com nivel baixo. */
+
+#define BOARD_LED_BUILTIN_ON  0
+#define BOARD_LED_BUILTIN_OFF 1
+
 #define BOARD_PIN_LED_BUILTIN 0
 #define BOARD_PIN_LED_GREEN   1
 #define BOARD_PIN_LED_RED     2
