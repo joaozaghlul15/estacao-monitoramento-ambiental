@@ -1,20 +1,31 @@
-/* Ponto de entrada do firmware do projeto*/
+/****************************************************************************
+ * main.c
+ *
+ *   Ponto de entrada do firmware da Estacao de Monitoramento Ambiental.
+ *   Inicializa a HAL (init), chama setup() uma vez e loop() indefinidamente.
+ *
+ ****************************************************************************/
 
-/* Include Files */
+/****************************************************************************
+ * Included Files
+ ****************************************************************************/
 
 #include "arduino.h"
+#include "hal_init.h"
 
-/* Public Functions */
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
 
 int main(void)
 {
+  init();
   setup();
 
-    while (1)
+  while (1)
     {
       loop();
     }
 
-    return 0;
-
+  return 0;
 }

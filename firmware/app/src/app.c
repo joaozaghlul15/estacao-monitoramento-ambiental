@@ -6,13 +6,10 @@
 
 #include "arduino.h"
 #include "board.h"
-#include "hal_init.h"
+
 
 void setup(void)
 {
-  /* Inicializa os recursos da HAL, incluindo o SysTick. */
-  init();
-
   /* Configura os LEDs da placa. */
   pinMode(BOARD_PIN_LED_GREEN, OUTPUT);
   pinMode(BOARD_PIN_LED_RED, OUTPUT);
