@@ -27,7 +27,8 @@ void stm32_gpio_config(uint8_t port, uint8_t pin,
 {
   uintptr_t base = stm32_gpio_base(port);
 
-  if (base == 0 || pin > 15)
+    if (base == 0 || pin > 15 ||
+      mode > STM32_GPIO_OUTPUT || pull > STM32_GPIO_PULLDOWN)
     {
       return;
     }
