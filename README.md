@@ -95,8 +95,8 @@ Status do projeto:
     - [x] Configuração inicial do ambiente Ubuntu.
     - [x] Organização inicial das pastas.
     - [x] Desenvolvimento do esquemático eletrônico.
-    - [ ] Desenvolvimento da PCB.
-    - [ ] Implementação do firmware.
+    - [X] Desenvolvimento da PCB.
+    - [X] Implementação do firmware.
     - [ ] Integração dos componentes.
     - [ ] Testes e validação.
     - [ ] Documentação final.
