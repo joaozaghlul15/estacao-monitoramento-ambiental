@@ -1,4 +1,4 @@
-/* Ponto de entreda do firmware do projeto*/
+/* Ponto de entrada do firmware do projeto*/
 
 /* Include Files */
 
