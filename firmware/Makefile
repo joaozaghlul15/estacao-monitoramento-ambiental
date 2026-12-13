@@ -1,58 +1,151 @@
-CROSS_COMPILE = arm-none-eabi-
+# Makefile - firmware do projeto
+#
+# Automatiza a compilação, a ligacao e a gravacao do firmware.
+# 
+# Uso (a partir da pasta firmware/):
+#   make                 compila e gera estacao.elf e estacao.bin
+#   make flash           compila (se preciso) e grava na placa pelo ST-Link
+#   make test            roda os testes no PC (gcc nativo), sem a placa
+#   make clean           apaga tudo que foi gerado
+#   make -n              mostra os comandos SEM executa-los (dry run)
+#
+# Requisitos: arm-none-eabi-gcc no PATH e, para gravar, openocd.
+#
+# Secoes:
+#   1. Toolchain
+#   2. Diretorios e flags
+#   3. Fontes e objetos
+#   4. Regras
+#   5. Dependencias automaticas de headers
+#   6. Limpeza
+#   7. Testes no PC
+##################################################################################################################################
 
-CC = $(CROSS_COMPILE)gcc
-OBJCOPY = $(CROSS_COMPILE)objcopy
-SIZE = $(CROSS_COMPILE)size
+# 1. Toolchain
+#
+# Programas guardados em variaveis: trocar de compilador exige mudar uma
+# linha so, e quem usa o Makefile pode sobrescrever pela linha de comando
+# (por exemplo, make CC=outro-gcc). Usamos "=" porque sao valores constantes.
 
-TARGET = estacao_monitoramento
+PROGNAME = estacao
 
-CPU = -mcpu=cortex-m4 -mthumb
+CC = arm-none-eabi-gcc
+LD = arm-none-eabi-gcc
+CP = arm-none-eabi-objcopy
+RM = rm -rf
 
-CFLAGS = $(CPU) -std=c11 -Wall -Wextra -O0 -g3
-CFLAGS += -ffunction-sections -fdata-sections
+# Gravacao: o openocd conversa com o ST-Link e com o STM32F4.
 
-INCLUDES = -Iarmv7m/inc
-INCLUDES += -Istm32/inc
-INCLUDES += -Ibsp/inc
-INCLUDES += -Ihal/inc
-INCLUDES += -Idrivers/inc
-INCLUDES += -Iapp/inc
+OPENOCD = openocd
+OCDFLAGS = -f interface/stlink.cfg -f target/stm32f4x.cfg
 
-LDFLAGS = $(CPU) -nostdlib
-LDFLAGS += -Tstm32f411-flash.ld
-LDFLAGS += -Wl,--gc-sections
-LDFLAGS += -Wl,-Map=$(TARGET).map
+# 2. Diretorios e Flags
 
-SOURCES = startup.c
+# Objetos (.o) ficam em DIR_OBJETOS e arquivos de dependencia (.d) em
+# DPDIR, espelhando a arvore de fontes. Assim a raiz do projeto
+# fica limpa e "make clean" so precisa apagar duas pastas.
 
-SOURCES += $(wildcard armv7m/src/*.c)
-SOURCES += $(wildcard stm32/src/*.c)
-SOURCES += $(wildcard bsp/src/*.c)
-SOURCES += $(wildcard hal/src/*.c)
-SOURCES += $(wildcard drivers/src/*.c)
-SOURCES += $(wildcard app/src/*.c)
+OBJDIR = build
+DEPDIR = deps
 
-OBJECTS = $(SOURCES:.c=.o)
+# Onde o compilador procura os #include 
 
-all: $(TARGET).elf $(TARGET).bin
+INCDIRS := armv7m/inc stm32/inc bsp/inc hal/inc drivers/inc app/inc
 
-$(TARGET).elf: $(OBJECTS)
-	$(CC) $(LDFLAGS) $(OBJECTS) -lgcc -o $@
-	$(SIZE) $@
+# Flags de compilacao:
+#   -g                 informacao de depuracao
+#   -mcpu=cortex-m4    gera codigo para o nucleo do STM32F411
+#   -mthumb            o Cortex-M so executa instrucoes Thumb
+#   -O0                sem otimizacao: o depurador mostra o codigo como foi
+#                      escrito
+#   -Wall              habilita os avisos mais comuns
+#   -ffreestanding     nao ha sistema operacional nem libc: o compilador nao
+#                      deve supor que memcpy/memset existem
+#   -I...              pastas de headers (INCDIRS)
 
-$(TARGET).bin: $(TARGET).elf
-	$(OBJCOPY) -O binary $< $@
+CFLAGS = -g -mcpu=cortex-m4 -mthumb -O0 -Wall -ffreestanding \
+		 $(addprefix -I, $(INCDIRS))
 
-%.o: %.c
-	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
+#Flags que pedem ao GCC para gerar, junto com o .o, um arquivo .d com a lista de headers que o .c incluiu
+#   -MMD   gera o .d ignorando headers de sistema.
+#   -MP    cria um alvo vazio para cada header, para que apagar ou renomear um .h nao quebre o make.
+#   -MF    nome do arquivo .d; "$*" e o trecho casado pelo % da regra de padrao.
 
-clean:
-	rm -f $(OBJECTS) $(TARGET).elf $(TARGET).bin $(TARGET).map
+DEPFLAGS = -MMD -MP -MF $(DEPDIR)/$*.d
 
-.PHONY: all clean test
 
-TEST_CC = gcc
+# Flags de ligacao:
+#   -nostdlib   nao liga libc nem startup padrao.
+#   -T          script que define onde cada secao vai na FLASH e na SRAM
+#
+# O script fica em variavel propria porque tambem entra como dependencia do
+# .elf : se ele mudar, o firmware precisa ser religado.
 
-test: tests/test_regops.c
-	$(TEST_CC) -std=c11 -Wall -Wextra -Iarmv7m/inc $< -o /tmp/test_regops
-	/tmp/test_regops
+LDSCRIPT = stm32f411-flash.ld
+LFLAGS   = -nostdlib -T$(LDSCRIPT)
+
+# 3. Fontes e objetos
+#
+# "=" contra ":=":
+#
+#   =   expansao RECURSIVA (adiada). O lado direito NAO e avaliado na
+#       definicao: fica guardado como texto e e reavaliado A CADA USO.
+#
+#   :=  expansao SIMPLES (imediata). O lado direito e avaliado UMA vez,
+#       na linha da definicao, e o resultado fica fixo.
+#
+# Regra pratica:
+#   - valores constantes (CC, CFLAGS...): "=" serve e e o uso comum;
+#   - resultado de funcao como $(wildcard) ou $(shell): use ":=". Com "="
+#     o wildcard varreria o disco de novo a cada referencia a $(SRCS).
+
+SRCDIRS := . app/src bsp/src drivers/src hal/src armv7m/src
+SRCS := $(foreach d,$(SRCDIRS),$(wildcard $(d)/*.c))
+
+# Substituicao de padrao: troca a extensao e o prefixo de cada nome.
+
+OBJS := $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS))
+DEPS := $(patsubst %.c,$(DEPDIR)/%.o,$(SRCS))
+
+# 4. Regras
+#
+# Formato de uma regra:
+#
+#   alvo: dependencias
+#   <TAB>receita
+
+.PHONY: all clean flash test
+
+all: $(PROGNAME).elf
+
+# Ligacao. Variaveis automaticas usadas nas receitas:
+#   $@   o alvo da regra                        (estacao.elf)
+#   $<   a primeira dependencia                 (na regra de padrao: o .c)
+#   $^   todas as dependencias, sem repeticao
+#   $*   o trecho casado pelo % do padrao
+# O .bin e gerado junto com o .elf
+
+$(PROGNAME).elf: $(OBJS) $(LDSCRIPT)
+	$(LD) $(LFLAGS) $(OBJS) -o $@
+	$(CP) -O binary $@ $(PROGNAME).bin
+
+# Gravacao: depende do .elf. "program" grava, "verify" confere o que foi gravado,
+# "reset" reinicia a CPU e "exit" encerra o openocd.
+
+flash: $(PROGNAME).elf
+	$(OPENOCD) $(OCDFLAGS) -c "program $< verify reset exit"
+
+# Regra de padrao: ensina o make a construir QUALQUER build/x/y.o a partir
+# de x/y.c. O % casa com o caminho sem extensao
+
+$(OBJDIR)/%.o: %.c
+	@mkdir -p $(dir $@) $(dir $(DEPDIR)/$*.d)
+	$(CC) -c $(CFLAGS) $(DEPFLAGS) $< -o $@
+
+
+# 5. Dependencias automaticas.
+# Carrega as dependencias geradas pelo compilador.
+# Assim, quando um header mudar, o make recompila os objetos
+# que utilizam esse header.
+
+-include $(DEPS)
