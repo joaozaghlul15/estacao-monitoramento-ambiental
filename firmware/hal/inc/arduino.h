@@ -13,4 +13,7 @@ void pinMode(uint8_t pin, uint8_t mode);
 void digitalWrite(uint8_t pin, uint8_t value);
 uint8_t digitalRead(uint8_t pin);
 
+void setup(void);
+void loop(void);
+
 #endif /* __HAL_INC_ARDUINO_H */

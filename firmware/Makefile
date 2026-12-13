@@ -99,13 +99,13 @@ LFLAGS   = -nostdlib -T$(LDSCRIPT)
 #   - resultado de funcao como $(wildcard) ou $(shell): use ":=". Com "="
 #     o wildcard varreria o disco de novo a cada referencia a $(SRCS).
 
-SRCDIRS := . app/src bsp/src drivers/src hal/src armv7m/src
+SRCDIRS := . app/src bsp/src drivers/src hal/src stm32/src armv7m/src
 SRCS := $(foreach d,$(SRCDIRS),$(wildcard $(d)/*.c))
 
 # Substituicao de padrao: troca a extensao e o prefixo de cada nome.
 
 OBJS := $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS))
-DEPS := $(patsubst %.c,$(DEPDIR)/%.o,$(SRCS))
+DEPS := $(patsubst %.c,$(DEPDIR)/%.d,$(SRCS))
 
 # 4. Regras
 #
@@ -149,3 +149,28 @@ $(OBJDIR)/%.o: %.c
 # que utilizam esse header.
 
 -include $(DEPS)
+
+# 6. Limpeza
+
+.PHONY: clean test
+
+clean:
+	$(RM) $(OBJDIR) $(DEPDIR) $(PROGNAME).elf $(PROGNAME).bin
+
+# 7. Teste no PC.
+# Parte da logica do firmware nao depende do hardware (por exemplo, as macros
+# de acesso a registradores). Essa parte pode ser compilada com o gcc do PC e
+# testada sem a placa: o "registrador" vira uma variavel comum.
+#
+# Cada teste e um programa com assert()/printf que o PC compila junto com o
+# codigo testado e executa. Se algum teste falha, o make para com erro.
+
+TESTCC = gcc
+TESTFLAGS = -Wall -Wextra -g $(addprefix -I,$(INCDIRS))
+TESTDIR = $(OBJDIR)/test
+
+test:
+	@mkdir -p $(TESTDIR)
+	$(TESTCC) $(TESTFLAGS) tests/test_regops.c -o $(TESTDIR)/test_regops
+	$(TESTDIR)/test_regops
+

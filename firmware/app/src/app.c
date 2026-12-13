@@ -11,14 +11,14 @@ static void app_delay(void)
     }
 }
 
-void app_setup(void)
+void setup(void)
 {
   pinMode(BOARD_PIN_LED_GREEN, OUTPUT);
   pinMode(BOARD_PIN_LED_RED, OUTPUT);
   pinMode(BOARD_PIN_LED_YELLOW, OUTPUT);
 }
 
-void app_loop(void)
+void loop(void)
 {
   digitalWrite(BOARD_PIN_LED_GREEN, HIGH);
   digitalWrite(BOARD_PIN_LED_RED, LOW);

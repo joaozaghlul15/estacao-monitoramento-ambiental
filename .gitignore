@@ -13,3 +13,7 @@ build/
 
 # Arquivos de depuracao
 *.log
+
+# Dependencias de headers geradas pelo make
+deps/
+*.d
