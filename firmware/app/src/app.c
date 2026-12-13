@@ -5,50 +5,76 @@
  ****************************************************************************/
 
 #include "arduino.h"
+#include "app_config.h"
 #include "board.h"
+#include "bme280.h"
 #include "i2c_bus.h"
 
 /****************************************************************************
  * Private Data
  ****************************************************************************/
 
-/* Validacao da etapa 5 na placa, conferida pelo gdb depois do setup():
- *   g_i2c_init_ret   -> 0 (I2C_BUS_OK)
- *   g_bme280_ret     -> 0 e g_bme280_chip_id -> 0x60
- *   g_ssd1306_ret    -> 0 (o OLED respondeu em 0x3C)
- * Se o BME280 estiver em 0x77, g_bme280_addr mostra isso. */
+/* Validacao da etapa 6 na placa, conferida pelo gdb (por exemplo com
+ * "display g_bme280_sample" e um breakpoint no fim de sensor_task):
+ *   g_i2c_init_ret     -> 0 (I2C_BUS_OK)
+ *   g_bme280_init_ret  -> 0 (BME280_OK)
+ *   g_bme280_read_ret  -> 0 a cada APP_SENSOR_PERIOD_MS
+ *   g_bme280_sample    -> temp_c_x100, hum_x100 e press_pa, para comparar
+ *                         com o termometro de referencia
+ *   g_bme280_reads / g_bme280_errors contam as leituras boas e as falhas.
+ * O LED verde acende com leitura boa e o vermelho com falha. */
 
 int g_i2c_init_ret = -100;
-int g_bme280_ret = -100;
-int g_ssd1306_ret = -100;
-uint8_t g_bme280_addr;
-uint8_t g_bme280_chip_id;
+int g_bme280_init_ret = -100;
+int g_bme280_read_ret = -100;
+struct bme280_sample g_bme280_sample;
+uint32_t g_bme280_reads;
+uint32_t g_bme280_errors;
+
+static uint32_t g_last_read_ms;
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
 
-static void i2c_selftest(void)
-{
-  g_i2c_init_ret = i2c_bus_init();
+/* Le o sensor a cada APP_SENSOR_PERIOD_MS, sem bloquear. Se o init falhou
+ * (sensor desconectado no boot), tenta de novo no lugar da leitura. */
 
-  g_bme280_addr = BOARD_I2C_ADDR_BME280;
-  g_bme280_ret = i2c_bus_read_reg(g_bme280_addr, 0xD0,
-                                  &g_bme280_chip_id, 1);
-  if (g_bme280_ret != I2C_BUS_OK)
+static void sensor_task(uint32_t now)
+{
+  if ((uint32_t)(now - g_last_read_ms) < APP_SENSOR_PERIOD_MS)
     {
-      g_bme280_addr = BOARD_I2C_ADDR_BME280_ALT;
-      g_bme280_ret = i2c_bus_read_reg(g_bme280_addr, 0xD0,
-                                      &g_bme280_chip_id, 1);
+      return;
     }
 
-  g_ssd1306_ret = i2c_bus_write(BOARD_I2C_ADDR_SSD1306, 0, 0);
+  g_last_read_ms = now;
+
+  if (g_bme280_init_ret != BME280_OK)
+    {
+      g_bme280_init_ret = bme280_init();
+      g_bme280_read_ret = g_bme280_init_ret;
+    }
+  else
+    {
+      g_bme280_read_ret = bme280_read(&g_bme280_sample);
+    }
+
+  if (g_bme280_read_ret == BME280_OK)
+    {
+      g_bme280_reads++;
+    }
+  else
+    {
+      g_bme280_errors++;
+    }
+
+  digitalWrite(BOARD_PIN_LED_GREEN, g_bme280_read_ret == BME280_OK);
+  digitalWrite(BOARD_PIN_LED_RED, g_bme280_read_ret != BME280_OK);
 }
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
-
 
 void setup(void)
 {
@@ -57,25 +83,19 @@ void setup(void)
   pinMode(BOARD_PIN_LED_RED, OUTPUT);
   pinMode(BOARD_PIN_LED_YELLOW, OUTPUT);
 
-  /* Etapa 5: teste do I2C1 (chip ID do BME280 e resposta do OLED) */
+  digitalWrite(BOARD_PIN_LED_GREEN, LOW);
+  digitalWrite(BOARD_PIN_LED_RED, LOW);
+  digitalWrite(BOARD_PIN_LED_YELLOW, LOW);
 
-  i2c_selftest();
+  /* Etapa 6: BME280. A primeira leitura sai APP_SENSOR_PERIOD_MS depois,
+   * com folga para a primeira medicao do sensor (cerca de 10 ms). */
+
+  g_i2c_init_ret = i2c_bus_init();
+  g_bme280_init_ret = bme280_init();
+  g_last_read_ms = millis();
 }
 
 void loop(void)
 {
-  digitalWrite(BOARD_PIN_LED_GREEN, HIGH);
-  digitalWrite(BOARD_PIN_LED_RED, LOW);
-  digitalWrite(BOARD_PIN_LED_YELLOW, LOW);
-  delay(1000);
-
-  digitalWrite(BOARD_PIN_LED_GREEN, LOW);
-  digitalWrite(BOARD_PIN_LED_RED, HIGH);
-  digitalWrite(BOARD_PIN_LED_YELLOW, LOW);
-  delay(1000);
-
-  digitalWrite(BOARD_PIN_LED_GREEN, LOW);
-  digitalWrite(BOARD_PIN_LED_RED, LOW);
-  digitalWrite(BOARD_PIN_LED_YELLOW, HIGH);
-  delay(1000);
+  sensor_task(millis());
 }

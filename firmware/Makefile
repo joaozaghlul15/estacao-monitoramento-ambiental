@@ -179,3 +179,5 @@ test:
 	$(TESTDIR)/test_i2c_bus
 	$(TESTCC) $(TESTFLAGS) tests/test_mock_i2c_bus.c tests/mock_i2c_bus.c -o $(TESTDIR)/test_mock_i2c_bus
 	$(TESTDIR)/test_mock_i2c_bus
+	$(TESTCC) $(TESTFLAGS) tests/test_bme280.c drivers/src/bme280.c tests/mock_i2c_bus.c -o $(TESTDIR)/test_bme280
+	$(TESTDIR)/test_bme280
