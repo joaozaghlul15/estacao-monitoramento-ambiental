@@ -326,6 +326,93 @@ void ssd1306_puts(const char *text)
     }
 }
 
+void ssd1306_scala_one(char c, uint8_t scala)
+{
+  const uint8_t *glyph;                   /* ponteiro para as 5 colunas do glifo */
+  uint8_t code = (uint8_t)c;              /* codigo ASCII do caractere */
+  uint32_t cx, sx, cy, page;              /* contadores: coluna orig, coluna dobrada, pagina dobrada, pagina final */
+  uint32_t gly_px, spc_px, adv_px;        /* larguras em px: glifo, espaco, avanco total */
+  uint32_t bits_per_page;                 /* bits originais por pagina depois de ampliados (8/scala) */
+  uint8_t out_mask;                       /* mascara com "scala" bits 1 (scala=2 -> 0b11) */
+
+  if (scala == 0U) { return; }            /* scala=0: nada a fazer */
+
+  if (c == '\n')                          /* quebra de linha */
+    {
+      g_ssd1306_cur_x = 0;                                          /* volta para coluna 0 */
+      g_ssd1306_cur_page = (uint8_t)(g_ssd1306_cur_page + scala);   /* desce "scala" paginas */
+      return;                                                       /* '\n' nao desenha */
+    }
+
+  gly_px = (uint32_t)SSD1306_FONT_WIDTH   * scala;   /* largura do glifo: 5 * scala */
+  spc_px = (uint32_t)SSD1306_FONT_SPACING * scala;   /* largura do espaco: 1 * scala */
+  adv_px = (uint32_t)SSD1306_FONT_ADVANCE * scala;   /* avanco total: 6 * scala */
+
+  if ((uint32_t)g_ssd1306_cur_x + gly_px + spc_px > SSD1306_WIDTH)   /* nao cabe no resto da linha? */
+    {
+      g_ssd1306_cur_x = 0;                                          /* quebra: volta para coluna 0 */
+      g_ssd1306_cur_page = (uint8_t)(g_ssd1306_cur_page + scala);   /* desce "scala" paginas */
+    }
+
+  if ((uint32_t)g_ssd1306_cur_page + scala > SSD1306_PAGES) { return; } /* passou do fim da tela: descarta */
+
+  if (code < SSD1306_FONT_FIRST || code > SSD1306_FONT_LAST)    /* fora da faixa suportada? */
+    { code = SSD1306_FONT_FALLBACK; }                            /* usa '?' */
+
+  glyph = g_ssd1306_font[code - SSD1306_FONT_FIRST];   /* indice na tabela de glifos */
+  bits_per_page = 8U / scala;                          /* scala=2 -> 4 bits originais por pagina */
+  out_mask = (uint8_t)((1U << scala) - 1U);            /* scala=2 -> 0b11 */
+
+  for (cx = 0; cx < SSD1306_FONT_WIDTH; cx++)          /* percorre as 5 colunas originais */
+    {
+      uint8_t col = glyph[cx];                         /* byte da coluna: bit 0 em cima, bit 7 embaixo */
+      for (sx = 0; sx < scala; sx++)                   /* dobra horizontal: repete a coluna "scala" vezes */
+        {
+          uint32_t out_x = (uint32_t)g_ssd1306_cur_x + cx * scala + sx;   /* x final no framebuffer */
+          if (out_x >= SSD1306_WIDTH) { break; }       /* saiu da tela: para */
+          for (cy = 0; cy < scala; cy++)               /* cy = qual pagina final (0..scala-1) */
+            {
+              uint8_t out_byte = 0;                    /* byte da pagina final */
+              uint32_t sy;                             /* bit original dentro da pagina */
+              for (sy = 0; sy < bits_per_page; sy++)   /* 4 iteracoes para scala=2 */
+                {
+                  uint32_t src_bit = cy * bits_per_page + sy;   /* qual bit da coluna original (0..7) */
+                  if ((col >> src_bit) & 1U)           /* bit original e 1? */
+                    { out_byte |= (uint8_t)(out_mask << (sy * scala)); } /* empilha "scala" bits 1 */
+                }
+              page = (uint32_t)g_ssd1306_cur_page + cy;  /* pagina final no framebuffer */
+              if (page < SSD1306_PAGES)
+                { g_ssd1306_fb[page * SSD1306_WIDTH + out_x] = out_byte; } /* grava o byte ampliado */
+            }
+        }
+    }
+
+  for (sx = 0; sx < spc_px; sx++)                      /* apaga a coluna de espaco (spc_px = 1*scala) */
+    {
+      uint32_t out_x = (uint32_t)g_ssd1306_cur_x + gly_px + sx;   /* x do espaco */
+      if (out_x >= SSD1306_WIDTH) { break; }           /* saiu da tela: para */
+      for (cy = 0; cy < scala; cy++)                   /* nas "scala" paginas do espaco */
+        {
+          page = (uint32_t)g_ssd1306_cur_page + cy;    /* pagina final */
+          if (page < SSD1306_PAGES)
+            { g_ssd1306_fb[page * SSD1306_WIDTH + out_x] = 0; }  /* zero = pixel apagado */
+        }
+    }
+
+  g_ssd1306_cur_x = (uint8_t)((uint32_t)g_ssd1306_cur_x + adv_px);  /* avanca o cursor "advance*scala" px */
+}
+
+/* Envoltorio: percorre a string e chama ssd1306_scala_one para cada caractere. */
+
+void ssd1306_scala_all(const char *text, uint8_t scala)
+{
+  if (text == NULL) { return; }               /* texto NULL: nada a fazer */
+  while (*text != '\0')                       /* enquanto houver caractere */
+    { ssd1306_scala_one(*text++, scala); }    /* desenha e avanca o ponteiro */
+}
+
+
+
 int ssd1306_update(void)
 {
   if (!g_ssd1306_ready)

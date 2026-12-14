@@ -33,7 +33,18 @@
 #include "ui.h"
 
 /****************************************************************************
- * Public Diagnostic Data (conferidos pelo gdb)
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+ enum inicia_oled_impressao
+{
+  INICIA_NONE,
+  INICIA_AGUARDA,
+  INICIA_RECONFIG,
+};
+
+/****************************************************************************
+ * Public Diagnostic Data 
  ****************************************************************************/
 
 int g_i2c_init_ret = -100;
@@ -60,8 +71,10 @@ static uint32_t g_last_read_ms;   /* inicio do ultimo ciclo */
 static uint32_t g_trigger_ms;     /* instante do disparo do AHT20 */
 static uint8_t g_measuring;       /* 1 entre o disparo e a coleta */
 static uint8_t g_have_sample;     /* ha leitura valida para mostrar */
-static uint8_t g_screen = UI_SCREEN_MEASUREMENTS;
+static uint8_t g_screen = UI_SCREEN_TEMP_HI;
 static uint8_t g_fail_streak;     /* ciclos seguidos com falha */
+static enum inicia_oled_impressao g_inicia_oled_impressao;   /* Estado atual do inicia_oled */
+static uint32_t g_inicia_ms;      /* garante que variável estática começa zerada.*/
 
 /****************************************************************************
  * Private Functions
@@ -166,6 +179,30 @@ static void app_render_ui(void)
         }
     }
 
+  if (g_inicia_oled_impressao != INICIA_NONE)
+    {
+      if ((int32_t)(g_inicia_ms - millis()) > 0)
+        {
+          if (g_inicia_oled_impressao == INICIA_AGUARDA)
+            {
+              g_ssd1306_update_ret = ui_show_waiting();
+            }
+          else
+            {
+              g_ssd1306_update_ret = ui_show_reconfig();
+            }
+
+          if (g_ssd1306_update_ret != SSD1306_OK)
+            {
+              g_ssd1306_init_ret = g_ssd1306_update_ret;
+            }
+
+          return;
+        }
+
+      g_inicia_oled_impressao = INICIA_NONE;
+    }
+
   if (app_sensors_failed())
     {
       g_ssd1306_update_ret = ui_show_error(app_error_code());
@@ -176,11 +213,35 @@ static void app_render_ui(void)
     }
   else if (g_have_sample != 0U)
     {
-      g_ssd1306_update_ret =
-        ui_show_measurements(g_aht20_sample.temp_c_x100,
-                             g_aht20_sample.hum_x100,
-                             g_bmp280_sample.press_pa,
-                             g_heat_index_c_x100);
+      switch (g_screen)
+        {
+          case UI_SCREEN_TEMP_HI:
+            g_ssd1306_update_ret =
+              ui_imprim_temp_IC(g_aht20_sample.temp_c_x100,
+                                g_heat_index_c_x100);
+            break;
+
+          case UI_SCREEN_HUM_PRESS:
+            g_ssd1306_update_ret =
+              ui_imprim_hum_press(g_aht20_sample.hum_x100,
+                                  g_bmp280_sample.press_pa);
+            break;
+
+          case UI_SCREEN_TEMP_HUM:
+            g_ssd1306_update_ret =
+              ui_imprim_temp_hum(g_aht20_sample.temp_c_x100,
+                                 g_aht20_sample.hum_x100);
+            break;
+
+          case UI_SCREEN_MEASUREMENTS:
+          default:
+            g_ssd1306_update_ret =
+              ui_show_measurements(g_aht20_sample.temp_c_x100,
+                                   g_aht20_sample.hum_x100,
+                                   g_bmp280_sample.press_pa,
+                                   g_heat_index_c_x100);
+            break;
+        }
     }
   else
     {
@@ -340,18 +401,14 @@ static void app_buttons_task(uint32_t now)
         break;
 
       case BTN2_SHORT:
-        g_screen = (g_screen == UI_SCREEN_MEASUREMENTS)
-                   ? UI_SCREEN_STATUS : UI_SCREEN_MEASUREMENTS;
-        app_render_ui();
+        g_screen = (uint8_t)((g_screen + 1U) % UI_SCREEN_COUNT);   /* avanca 1, volta a 0 depois do ultimo */
+        app_render_ui();                                            /* redesenha a tela nova */
         break;
 
       case BTN2_LONG:
-        g_ssd1306_update_ret = ui_show_reconfig();
 
-        if (g_ssd1306_update_ret != SSD1306_OK)
-          {
-            g_ssd1306_init_ret = g_ssd1306_update_ret;
-          }
+        g_inicia_oled_impressao = INICIA_RECONFIG; /* muda o estado do inicia_oled_impressao para "reconfigurando", quando solicitado o comando.*/ 
+        g_inicia_ms = millis() + APP_INICIA_MS; /* Grava em g_inicia_ms o tempo que a impressao de reinicia deve permanecer */
 
         g_i2c_init_ret = i2c_bus_init();
 
@@ -406,6 +463,9 @@ void setup(void)
   app_sensors_init();
 
   g_ssd1306_init_ret = ssd1306_init();
+
+  g_inicia_oled_impressao = INICIA_AGUARDA; 
+  g_inicia_ms = millis() + APP_INICIA_MS;
 
   g_last_read_ms = millis();
   app_render_ui();

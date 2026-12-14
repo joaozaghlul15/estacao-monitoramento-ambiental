@@ -226,4 +226,46 @@ int ssd1306_update(void);
 
 const uint8_t *ssd1306_framebuffer(void);
 
+/****************************************************************************
+ * Name: ssd1306_scala_one
+ *
+ * Description:
+ *   Mostra uma letra ou símbolo na tela, podendo deixar o desenho
+ *   com o dobro do tamanho.
+ *
+ *   Quando o tamanho é 1, o caractere aparece no tamanho normal.
+ *   Quando o tamanho é 2, o caractere aparece duas vezes maior.
+ *
+ * Input Parameters:
+ *   c     - letra, número, símbolo ou comando para pular linha.
+ *   scala - tamanho do caractere (1 = normal, 2 = dobrado).
+ *
+ * Returned Value:
+ *   Não retorna nenhum valor.
+ ****************************************************************************/
+
+ void ssd1306_scala_one(char c, uint8_t scala);
+
+/****************************************************************************
+ * Name: ssd1306_scala_all
+ *
+ * Description:
+ *   Mostra um texto na tela, podendo aumentar o tamanho de todas
+ *   as letras e símbolos.
+ *
+ *   Quando o tamanho é 1, o texto aparece no tamanho normal.
+ *   Quando o tamanho é 2, todos os caracteres aparecem duas vezes maiores.
+ *
+ * Input Parameters:
+ *   text  - texto que será mostrado na tela. Se estiver vazio ou não
+ *           existir (NULL), nada será exibido.
+ *   scala - tamanho dos caracteres (1 = normal, 2 = dobrado).
+ *
+ * Returned Value:
+ *   Não retorna nenhum valor.
+ ****************************************************************************/
+
+void ssd1306_scala_all(const char *text, uint8_t scala);
+
+
 #endif /* __DRIVERS_INC_SSD1306_H */
