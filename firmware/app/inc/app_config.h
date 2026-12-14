@@ -21,6 +21,6 @@
 #define APP_SENSOR_PERIOD_MS      2000U
 #define APP_SENSOR_FAIL_MAX       3U
 
-#define APP_INICIA_MS             40000U
+#define APP_INICIA_MS             15000U
 
 #endif /* __APP_INC_APP_CONFIG_H */
