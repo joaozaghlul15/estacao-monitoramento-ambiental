@@ -1,21 +1,20 @@
 /****************************************************************************
  * app/inc/ui.h
  *
- *   Interface das telas do OLED da Estacao de Monitoramento Ambiental.
+ *   Telas do OLED da Estacao de Monitoramento Ambiental. Cada funcao
+ *   desenha a tela inteira no framebuffer e a envia ao display.
+ *
+ * Returned Value (todas):
+ *   SSD1306_OK ou um codigo de erro do driver do display.
  *
  ****************************************************************************/
 
 #ifndef __APP_INC_UI_H
 #define __APP_INC_UI_H
 
-/****************************************************************************
- * Included Files
- ****************************************************************************/
-
 #include <stdint.h>
 
 #include "alerts.h"
-#include "bme280.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -29,12 +28,25 @@
  * Public Function Prototypes
  ****************************************************************************/
 
-int ui_show_measurements(const struct bme280_sample *sample,
-                          int32_t heat_c_x100);
+/* Temperatura e umidade (centesimos), pressao (Pa) e indice de calor
+ * (centesimos de grau C). */
+
+int ui_show_measurements(int32_t temp_c_x100, uint32_t hum_x100,
+                         uint32_t press_pa, int32_t heat_c_x100);
+
+/* Faixa de alerta atual. */
 
 int ui_show_status(enum alerts_level_e level);
 
+/* Aguardando a primeira leitura valida. */
+
+int ui_show_waiting(void);
+
+/* Reconfigurando o sensor (botao 2 longo). */
+
 int ui_show_reconfig(void);
+
+/* Falha do sensor, com o codigo de erro. */
 
 int ui_show_error(int code);
 

@@ -19,5 +19,6 @@
 #define APP_BEEP_PERIOD_HIGH_MS   1800000U
 
 #define APP_SENSOR_PERIOD_MS      2000U
+#define APP_SENSOR_FAIL_MAX       3U
 
 #endif /* __APP_INC_APP_CONFIG_H */

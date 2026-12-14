@@ -1,245 +1,390 @@
 /****************************************************************************
  * app/src/app.c
  *
- *   Implementacao da aplicacao da estacao de monitoramento ambiental.
- *   Le o modulo AHT+BMP280 (BMP280 em 0x77 para T e P, AHT20 em 0x38 para
- *   UR), calcula o indice de calor e mostra no OLED.
+ *   Aplicacao da Estacao de Monitoramento Ambiental. Orquestra os drivers:
+ *   le AHT20 (temperatura e umidade) e BMP280 (pressao), calcula o indice
+ *   de calor, aplica as regras de alerta e atualiza LEDs, buzzer e OLED.
+ *   Nada bloqueia: o tempo vem de millis().
+ *
+ *   Um ciclo de leitura tem duas etapas, para nao esperar os 80 ms do AHT20:
+ *     sensor_start()   a cada APP_SENSOR_PERIOD_MS: le o BMP280 e dispara o
+ *                      AHT20;
+ *     sensor_collect() AHT20_MEAS_TIME_MS depois: le o AHT20 e atualiza tudo.
  *
  ****************************************************************************/
 
+/****************************************************************************
+ * Included Files
+ ****************************************************************************/
+
+#include <stdint.h>
+
 #include "arduino.h"
 #include "app_config.h"
-#include "board.h"
-#include "bmp280.h"
+#include "alerts.h"
 #include "aht20.h"
-#include "format.h"
+#include "bmp280.h"
+#include "buttons.h"
+#include "buzzer.h"
 #include "heat_index.h"
 #include "i2c_bus.h"
+#include "leds.h"
 #include "ssd1306.h"
-#include "ssd1306_font.h"
+#include "ui.h"
+
+/****************************************************************************
+ * Public Diagnostic Data (conferidos pelo gdb)
+ ****************************************************************************/
+
+int g_i2c_init_ret = -100;
+int g_bmp280_init_ret = -100;
+int g_aht20_init_ret = -100;
+int g_bmp280_read_ret = -100;
+int g_aht20_read_ret = -100;
+
+struct bmp280_sample g_bmp280_sample;
+struct aht20_sample g_aht20_sample;
+int32_t g_heat_index_c_x100;
+
+uint32_t g_sensor_reads;
+uint32_t g_sensor_errors;
+
+int g_ssd1306_init_ret = -100;
+int g_ssd1306_update_ret = -100;
 
 /****************************************************************************
  * Private Data
  ****************************************************************************/
 
-/* Validacao na placa, conferida pelo gdb (por exemplo com
- * "display g_bmp280_sample" e um breakpoint no fim de sensor_task):
- *   g_i2c_init_ret     -> 0 (I2C_BUS_OK)
- *   g_bmp280_init_ret  -> 0 (BMP280_OK)
- *   g_bmp280_read_ret  -> 0 a cada APP_SENSOR_PERIOD_MS
- *   g_bmp280_sample    -> temp_c_x100 e press_pa
- *   g_aht20_init_ret   -> 0 (AHT20_OK)
- *   g_aht20_read_ret   -> 0 a cada APP_SENSOR_PERIOD_MS
- *   g_aht20_sample     -> temp_c_x100 e hum_x100
- *   g_heat_c_x100      -> indice de calor (BMP280 T + AHT20 UR)
- *   g_bmp280_reads / g_bmp280_errors contam as leituras boas e falhas.
- * LED verde aceso com ambos os sensores OK, vermelho com falha. */
-
-int g_i2c_init_ret = -100;
-int g_bmp280_init_ret = -100;
-int g_bmp280_read_ret = -100;
-struct bmp280_sample g_bmp280_sample;
-uint32_t g_bmp280_reads;
-uint32_t g_bmp280_errors;
-
-int g_aht20_init_ret = -100;
-int g_aht20_read_ret = -100;
-struct aht20_sample g_aht20_sample;
-uint32_t g_aht20_reads;
-uint32_t g_aht20_errors;
-
-int32_t g_heat_c_x100;
-
-/* Validacao da Etapa 7: a cada leitura do sensor a tela de teste e
- * redesenhada com os valores (ou o codigo de erro) e enviada ao display.
- *   g_ssd1306_init_ret   -> 0 (SSD1306_OK); se o display nao respondeu no
- *                           boot, o init e tentado de novo a cada periodo
- *   g_ssd1306_update_ret -> 0 a cada atualizacao */
-
-int g_ssd1306_init_ret = -100;
-int g_ssd1306_update_ret = -100;
-
-static uint32_t g_last_read_ms;
-static uint8_t g_have_bmp_sample;
-static uint8_t g_have_aht_sample;
+static uint32_t g_last_read_ms;   /* inicio do ultimo ciclo */
+static uint32_t g_trigger_ms;     /* instante do disparo do AHT20 */
+static uint8_t g_measuring;       /* 1 entre o disparo e a coleta */
+static uint8_t g_have_sample;     /* ha leitura valida para mostrar */
+static uint8_t g_screen = UI_SCREEN_MEASUREMENTS;
+static uint8_t g_fail_streak;     /* ciclos seguidos com falha */
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
 
-/* Centesimos para decimos com arredondamento (metade para longe do zero):
- * 2508 -> 251, -2505 -> -251. */
-
-static int32_t x100_to_x10(int32_t value)
+static int app_sensors_failed(void)
 {
-  if (value >= 0)
+  return g_aht20_read_ret != AHT20_OK || g_bmp280_read_ret != BMP280_OK;
+}
+
+/* Codigo mostrado na tela de falha: o do AHT20 primeiro, que alimenta o
+ * indice de calor e os alertas. */
+
+static int app_error_code(void)
+{
+  if (g_aht20_read_ret != AHT20_OK)
     {
-      return (value + 5) / 10;
+      return g_aht20_read_ret;
     }
 
-  return (value - 5) / 10;
+  return g_bmp280_read_ret;
 }
 
-/* Escreve na linha page: rotulo, numero em decimos e unidade. */
+/* Liga os LEDs conforme a faixa de alerta atual. */
 
-static void oled_line_dec1(uint8_t page, const char *label, int32_t tenths,
-                           const char *unit)
+static void app_update_leds(void)
 {
-  char num[FORMAT_DEC1_MAX_LEN];
+  switch (alerts_level())
+    {
+      case ALERTS_MODERATE:
+        leds_set(LED_GREEN, 0U);
+        leds_set(LED_RED, 0U);
+        leds_yellow_blink(0U);
+        leds_set(LED_YELLOW, 1U);
+        break;
 
-  format_dec1(num, sizeof(num), tenths);
-  ssd1306_set_cursor(0, page);
-  ssd1306_puts(label);
-  ssd1306_puts(num);
-  ssd1306_puts(unit);
+      case ALERTS_HIGH:
+        leds_set(LED_GREEN, 0U);
+        leds_set(LED_RED, 1U);
+        leds_yellow_blink(1U);
+        break;
+
+      case ALERTS_NORMAL:
+      default:
+        leds_yellow_blink(0U);
+        leds_set(LED_YELLOW, 0U);
+        leds_set(LED_RED, 0U);
+        leds_set(LED_GREEN, 1U);
+        break;
+    }
 }
 
-/* Tela de teste: titulo, leitura do modulo AHT+BMP280 (T/UR/P/HI) e
- * contador de leituras, ou o codigo de erro do sensor. Monta tudo no
- * framebuffer e manda uma vez. */
+/* Sem leitura valida nao ha faixa para indicar: apaga os LEDs. */
 
-static void oled_task(void)
+static void app_leds_off(void)
 {
-  char num[FORMAT_INT_MAX_LEN];
-  int bmp_ok = (g_bmp280_read_ret == BMP280_OK);
-  int aht_ok = (g_aht20_read_ret == AHT20_OK);
+  leds_yellow_blink(0U);
+  leds_set(LED_YELLOW, 0U);
+  leds_set(LED_RED, 0U);
+  leds_set(LED_GREEN, 0U);
+}
 
+/* Inicializa o barramento e so os sensores que ainda nao estao prontos. */
+
+static void app_sensors_init(void)
+{
+  g_i2c_init_ret = i2c_bus_init();
+
+  if (g_i2c_init_ret != I2C_BUS_OK)
+    {
+      g_bmp280_init_ret = g_i2c_init_ret;
+      g_aht20_init_ret = g_i2c_init_ret;
+    }
+  else
+    {
+      if (g_bmp280_init_ret != BMP280_OK)
+        {
+          g_bmp280_init_ret = bmp280_init();
+        }
+
+      if (g_aht20_init_ret != AHT20_OK)
+        {
+          g_aht20_init_ret = aht20_init();
+        }
+    }
+
+  g_bmp280_read_ret = g_bmp280_init_ret;
+  g_aht20_read_ret = g_aht20_init_ret;
+}
+
+/* Inicializa ou recupera o OLED e mostra a tela que cabe ao estado atual. */
+
+static void app_render_ui(void)
+{
   if (g_ssd1306_init_ret != SSD1306_OK)
     {
       g_ssd1306_init_ret = ssd1306_init();
+
       if (g_ssd1306_init_ret != SSD1306_OK)
         {
           return;
         }
     }
 
-  ssd1306_clear();
-  ssd1306_puts("Estacao Ambiental\n");
-  ssd1306_puts("Modulo AHT+BMP280");
-
-  if (bmp_ok && aht_ok && g_have_bmp_sample && g_have_aht_sample)
+  if (app_sensors_failed())
     {
-      oled_line_dec1(3, "T:  ", x100_to_x10(g_bmp280_sample.temp_c_x100),
-                     " " SSD1306_DEGREE_STR "C");
-      oled_line_dec1(4, "UR: ",
-                     x100_to_x10((int32_t)g_aht20_sample.hum_x100), " %");
-
-      /* Pa / 10 = decimos de hPa: 100656 Pa -> 10066 -> 1006,6 hPa */
-
-      oled_line_dec1(5, "P:  ",
-                     x100_to_x10((int32_t)g_bmp280_sample.press_pa), " hPa");
-
-      oled_line_dec1(6, "HI: ", x100_to_x10(g_heat_c_x100),
-                     " " SSD1306_DEGREE_STR "C");
+      g_ssd1306_update_ret = ui_show_error(app_error_code());
     }
-  else if (!bmp_ok && g_bmp280_read_ret != BMP280_OK)
+  else if (g_screen == UI_SCREEN_STATUS)
     {
-      format_int(num, sizeof(num), g_bmp280_read_ret);
-      ssd1306_set_cursor(0, 3);
-      ssd1306_puts("BMP280 erro ");
-      ssd1306_puts(num);
+      g_ssd1306_update_ret = ui_show_status(alerts_level());
     }
-  else if (!aht_ok && g_aht20_read_ret != AHT20_OK)
+  else if (g_have_sample != 0U)
     {
-      format_int(num, sizeof(num), g_aht20_read_ret);
-      ssd1306_set_cursor(0, 3);
-      ssd1306_puts("AHT20 erro ");
-      ssd1306_puts(num);
+      g_ssd1306_update_ret =
+        ui_show_measurements(g_aht20_sample.temp_c_x100,
+                             g_aht20_sample.hum_x100,
+                             g_bmp280_sample.press_pa,
+                             g_heat_index_c_x100);
     }
   else
     {
-      ssd1306_set_cursor(0, 3);
-      ssd1306_puts("Aguardando leitura...");
+      g_ssd1306_update_ret = ui_show_waiting();
     }
 
-  format_int(num, sizeof(num), (int32_t)g_bmp280_reads);
-  ssd1306_set_cursor(0, 7);
-  ssd1306_puts("Leituras: ");
-  ssd1306_puts(num);
-
-  g_ssd1306_update_ret = ssd1306_update();
   if (g_ssd1306_update_ret != SSD1306_OK)
     {
-      /* Display desconectado ou travado: reinicia no proximo periodo */
-
       g_ssd1306_init_ret = g_ssd1306_update_ret;
     }
 }
 
-/* Le os dois sensores a cada APP_SENSOR_PERIOD_MS, sem bloquear. Se o
- * init de um deles falhou no boot, tenta de novo no lugar da leitura. */
+/* Fim de um ciclo com leitura valida dos dois sensores. */
 
-static void sensor_task(uint32_t now)
+static void app_cycle_ok(void)
 {
-  int all_ok;
+  enum alerts_level_e old_level;
+  uint8_t beeps;
+  uint32_t now = millis();
 
-  if ((uint32_t)(now - g_last_read_ms) < APP_SENSOR_PERIOD_MS)
+  g_sensor_reads++;
+  g_have_sample = 1U;
+  g_fail_streak = 0U;
+
+  g_heat_index_c_x100 = heat_index_c_x100(g_aht20_sample.temp_c_x100,
+                                          g_aht20_sample.hum_x100);
+
+  old_level = alerts_level();
+  beeps = alerts_update(g_heat_index_c_x100, now);
+
+  if (alerts_level() == ALERTS_NORMAL && old_level != ALERTS_NORMAL)
+    {
+      buzzer_stop();
+    }
+  else if (beeps != 0U)
+    {
+      buzzer_beep(beeps, 150U, 150U);
+    }
+
+  app_update_leds();
+  app_render_ui();
+}
+
+/* Fim de um ciclo com falha. Depois de APP_SENSOR_FAIL_MAX ciclos seguidos,
+ * o sensor que falhou e marcado para ser inicializado de novo no proximo
+ * ciclo (cobre sensor que perdeu energia ou foi religado). */
+
+static void app_cycle_fail(void)
+{
+  g_sensor_errors++;
+  g_have_sample = 0U;
+  g_measuring = 0U;
+  app_leds_off();
+
+  g_fail_streak++;
+
+  if (g_fail_streak >= APP_SENSOR_FAIL_MAX)
+    {
+      g_fail_streak = 0U;
+
+      if (g_bmp280_read_ret != BMP280_OK)
+        {
+          g_bmp280_init_ret = g_bmp280_read_ret;
+        }
+
+      if (g_aht20_read_ret != AHT20_OK)
+        {
+          g_aht20_init_ret = g_aht20_read_ret;
+        }
+    }
+
+  app_render_ui();
+}
+
+/* Etapa 1 do ciclo: le o BMP280 e dispara o AHT20, sem esperar. */
+
+static void sensor_start(void)
+{
+  g_last_read_ms = millis();
+
+  /* Algum sensor nao esta pronto: tenta recuperar no lugar da leitura. */
+
+  if (g_bmp280_init_ret != BMP280_OK || g_aht20_init_ret != AHT20_OK)
+    {
+      app_sensors_init();
+
+      if (app_sensors_failed())
+        {
+          app_cycle_fail();
+        }
+      else
+        {
+          /* Voltaram: a primeira leitura sai no proximo periodo. */
+
+          g_fail_streak = 0U;
+          app_render_ui();
+        }
+
+      return;
+    }
+
+  g_bmp280_read_ret = bmp280_read(&g_bmp280_sample);
+  g_aht20_read_ret = aht20_start();
+
+  if (g_aht20_read_ret != AHT20_OK)
+    {
+      app_cycle_fail();
+      return;
+    }
+
+  g_trigger_ms = millis();
+  g_measuring = 1U;
+}
+
+/* Etapa 2: o AHT20 ja mediu. BUSY e tentado de novo a cada volta do loop,
+ * ate AHT20_MEAS_TIMEOUT_MS. */
+
+static void sensor_collect(void)
+{
+  uint32_t waited = (uint32_t)(millis() - g_trigger_ms);
+
+  if (waited < AHT20_MEAS_TIME_MS)
     {
       return;
     }
 
-  g_last_read_ms = now;
+  g_aht20_read_ret = aht20_collect(&g_aht20_sample);
 
-  /* BMP280 (T e P) */
-
-  if (g_bmp280_init_ret != BMP280_OK)
+  if (g_aht20_read_ret == AHT20_ERR_BUSY && waited < AHT20_MEAS_TIMEOUT_MS)
     {
-      g_bmp280_init_ret = bmp280_init();
-      g_bmp280_read_ret = g_bmp280_init_ret;
+      return;
+    }
+
+  g_measuring = 0U;
+
+  if (app_sensors_failed())
+    {
+      app_cycle_fail();
     }
   else
     {
-      g_bmp280_read_ret = bmp280_read(&g_bmp280_sample);
+      app_cycle_ok();
     }
+}
 
-  if (g_bmp280_read_ret == BMP280_OK)
+/* Trata os eventos do driver dos botoes. */
+
+static void app_buttons_task(uint32_t now)
+{
+  buttons_task(now);
+
+  switch (buttons_get_event())
     {
-      g_bmp280_reads++;
-      g_have_bmp_sample = 1;
+      case BTN1_PRESS:
+        alerts_silence();
+        buzzer_stop();
+        break;
+
+      case BTN2_SHORT:
+        g_screen = (g_screen == UI_SCREEN_MEASUREMENTS)
+                   ? UI_SCREEN_STATUS : UI_SCREEN_MEASUREMENTS;
+        app_render_ui();
+        break;
+
+      case BTN2_LONG:
+        g_ssd1306_update_ret = ui_show_reconfig();
+
+        if (g_ssd1306_update_ret != SSD1306_OK)
+          {
+            g_ssd1306_init_ret = g_ssd1306_update_ret;
+          }
+
+        g_i2c_init_ret = i2c_bus_init();
+
+        if (g_i2c_init_ret == I2C_BUS_OK)
+          {
+            g_bmp280_init_ret = bmp280_reconfigure();
+            g_aht20_init_ret = aht20_init();
+          }
+        else
+          {
+            g_bmp280_init_ret = g_i2c_init_ret;
+            g_aht20_init_ret = g_i2c_init_ret;
+          }
+
+        g_bmp280_read_ret = g_bmp280_init_ret;
+        g_aht20_read_ret = g_aht20_init_ret;
+
+        g_have_sample = 0U;
+        g_measuring = 0U;
+        g_fail_streak = 0U;
+        g_last_read_ms = millis();
+
+        if (app_sensors_failed())
+          {
+            app_leds_off();
+          }
+
+        app_render_ui();
+        break;
+
+      default:
+        break;
     }
-  else
-    {
-      g_bmp280_errors++;
-    }
-
-  /* AHT20 (T e UR) */
-
-  if (g_aht20_init_ret != AHT20_OK)
-    {
-      g_aht20_init_ret = aht20_init();
-      g_aht20_read_ret = g_aht20_init_ret;
-    }
-  else
-    {
-      g_aht20_read_ret = aht20_read(&g_aht20_sample);
-    }
-
-  if (g_aht20_read_ret == AHT20_OK)
-    {
-      g_aht20_reads++;
-      g_have_aht_sample = 1;
-    }
-  else
-    {
-      g_aht20_errors++;
-    }
-
-  /* Indice de calor: usa a temperatura do BMP280 e a umidade do AHT20.
-   * So calcula quando ambos os sensores tem amostra. */
-
-  if (g_have_bmp_sample && g_have_aht_sample)
-    {
-      g_heat_c_x100 = heat_index_c_x100(g_bmp280_sample.temp_c_x100,
-                                        g_aht20_sample.hum_x100);
-    }
-
-  all_ok = (g_bmp280_read_ret == BMP280_OK) &&
-           (g_aht20_read_ret == AHT20_OK);
-
-  digitalWrite(BOARD_PIN_LED_GREEN, all_ok);
-  digitalWrite(BOARD_PIN_LED_RED, !all_ok);
-
-  oled_task();
 }
 
 /****************************************************************************
@@ -248,39 +393,39 @@ static void sensor_task(uint32_t now)
 
 void setup(void)
 {
-  /* Configura os LEDs da placa. */
+  leds_init();
+  buttons_init();
+  buzzer_init();
+  alerts_init();
 
-  pinMode(BOARD_PIN_LED_GREEN, OUTPUT);
-  pinMode(BOARD_PIN_LED_RED, OUTPUT);
-  pinMode(BOARD_PIN_LED_YELLOW, OUTPUT);
+  /* Os sensores precisam de ~40 ms depois de energizados. delay() e
+   * permitido aqui: so na inicializacao. */
 
-  digitalWrite(BOARD_PIN_LED_GREEN, LOW);
-  digitalWrite(BOARD_PIN_LED_RED, LOW);
-  digitalWrite(BOARD_PIN_LED_YELLOW, LOW);
+  delay(50U);
 
-  /* Modulo AHT+BMP280: dois chips no mesmo I2C1. BMP280 em 0x77 (T e P),
-   * AHT20 em 0x38 (T e UR). A primeira leitura sai APP_SENSOR_PERIOD_MS
-   * depois, com folga para a primeira medicao dos sensores. */
-
-  g_i2c_init_ret = i2c_bus_init();
-  g_bmp280_init_ret = bmp280_init();
-  g_aht20_init_ret = aht20_init();
-
-  /* OLED. Ate a primeira leitura a tela mostra so o titulo. */
+  app_sensors_init();
 
   g_ssd1306_init_ret = ssd1306_init();
-  if (g_ssd1306_init_ret == SSD1306_OK)
-    {
-      ssd1306_puts("Estacao Ambiental\n");
-      ssd1306_puts("Modulo AHT+BMP280\n\n");
-      ssd1306_puts("Aguardando sensor...");
-      g_ssd1306_update_ret = ssd1306_update();
-    }
 
   g_last_read_ms = millis();
+  app_render_ui();
 }
 
 void loop(void)
 {
-  sensor_task(millis());
+  uint32_t now = millis();
+
+  app_buttons_task(now);
+
+  if (g_measuring != 0U)
+    {
+      sensor_collect();
+    }
+  else if ((uint32_t)(now - g_last_read_ms) >= APP_SENSOR_PERIOD_MS)
+    {
+      sensor_start();
+    }
+
+  leds_task(now);
+  buzzer_task(now);
 }
