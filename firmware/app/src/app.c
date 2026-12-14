@@ -44,6 +44,7 @@ int g_ssd1306_init_ret = -100;
 int g_ssd1306_update_ret = -100;
 
 static uint32_t g_last_read_ms;
+static uint8_t g_have_sample;
 
 /****************************************************************************
  * Private Functions
@@ -97,7 +98,7 @@ static void oled_task(void)
   ssd1306_puts("Estacao Ambiental\n");
   ssd1306_puts("Etapa 7: OLED");
 
-  if (g_bme280_read_ret == BME280_OK)
+  if (g_bme280_read_ret == BME280_OK && g_have_sample)
     {
       oled_line_dec1(3, "T:  ", x100_to_x10(g_bme280_sample.temp_c_x100),
                      " " SSD1306_DEGREE_STR "C");
@@ -109,12 +110,17 @@ static void oled_task(void)
       oled_line_dec1(5, "P:  ",
                      x100_to_x10((int32_t)g_bme280_sample.press_pa), " hPa");
     }
-  else
+  else if (g_bme280_read_ret != BME280_OK)
     {
       format_int(num, sizeof(num), g_bme280_read_ret);
       ssd1306_set_cursor(0, 3);
       ssd1306_puts("Sensor: erro ");
       ssd1306_puts(num);
+    }
+  else
+    {
+      ssd1306_set_cursor(0, 3);
+      ssd1306_puts("Aguardando leitura...");
     }
 
   format_int(num, sizeof(num), (int32_t)g_bme280_reads);
@@ -156,6 +162,7 @@ static void sensor_task(uint32_t now)
   if (g_bme280_read_ret == BME280_OK)
     {
       g_bme280_reads++;
+      g_have_sample = 1;
     }
   else
     {
