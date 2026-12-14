@@ -230,6 +230,15 @@ int ui_show_reconfig(void)
 
   return ssd1306_update();
 }
+int ui_show_mute(void)
+{
+  ssd1306_clear();
+
+  ssd1306_set_cursor(31, 3);
+  ssd1306_puts("Buzzer mute");
+
+  return ssd1306_update();
+}
 
 int ui_show_error(int code)
 {

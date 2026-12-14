@@ -78,6 +78,8 @@ int ui_show_reconfig(void);
 
 /* Falha do sensor, com o codigo de erro. */
 
+int ui_show_mute(void);
+
 int ui_show_error(int code);
 
 #endif /* __APP_INC_UI_H */

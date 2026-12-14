@@ -41,6 +41,7 @@
   INICIA_NONE,
   INICIA_AGUARDA,
   INICIA_RECONFIG,
+  INICIA_MUTE,
 };
 
 /****************************************************************************
@@ -192,9 +193,13 @@ static void app_render_ui(void)
             {
               g_ssd1306_update_ret = ui_show_waiting();
             }
-          else
+          else if (g_inicia_oled_impressao == INICIA_RECONFIG)
             {
               g_ssd1306_update_ret = ui_show_reconfig();
+            }
+          else
+            {
+              g_ssd1306_update_ret = ui_show_mute();
             }
 
           if (g_ssd1306_update_ret != SSD1306_OK)
@@ -413,7 +418,10 @@ static void app_buttons_task(uint32_t now)
       case BTN1_PRESS:
         alerts_silence();
         buzzer_stop();
-        g_pending_beeps = 0U;   /* cancela bipe de boot pendente */
+        g_pending_beeps = 0U;
+        g_inicia_oled_impressao = INICIA_MUTE;
+        g_inicia_ms = millis() + APP_MUTE_MSG_MS;
+        app_render_ui();
         break;
 
       case BTN2_SHORT:
