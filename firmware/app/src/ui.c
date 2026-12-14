@@ -232,10 +232,16 @@ int ui_show_reconfig(void)
 }
 int ui_show_mute(void)
 {
+  uint32_t w1 = 6U * (uint32_t)SSD1306_FONT_ADVANCE * 2U;   /* "Buzzer": 6 chars em 2x */
+  uint32_t w2 = 4U * (uint32_t)SSD1306_FONT_ADVANCE * 2U;   /* "mute":   4 chars em 2x */
+
   ssd1306_clear();
 
-  ssd1306_set_cursor(31, 3);
-  ssd1306_puts("Buzzer mute");
+  ssd1306_set_cursor((uint8_t)((SSD1306_WIDTH - w1) / 2U), 1U);
+  ssd1306_scala_all("Buzzer", 2U);
+
+  ssd1306_set_cursor((uint8_t)((SSD1306_WIDTH - w2) / 2U), 5U);
+  ssd1306_scala_all("mute", 2U);
 
   return ssd1306_update();
 }
