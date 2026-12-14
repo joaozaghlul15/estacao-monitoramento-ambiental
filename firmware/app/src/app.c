@@ -75,6 +75,11 @@ static uint8_t g_screen = UI_SCREEN_TEMP_HI;
 static uint8_t g_fail_streak;     /* ciclos seguidos com falha */
 static enum inicia_oled_impressao g_inicia_oled_impressao;   /* Estado atual do inicia_oled */
 static uint32_t g_inicia_ms;      /* garante que variável estática começa zerada.*/
+static uint32_t g_boot_ms;        /* instante em que o sistema iniciou */
+static uint8_t g_booting;         /* 1 durante a inicializacao */
+static uint8_t g_boot_beeps;      /* quantos bipes de boot ja tocaram */
+static uint8_t g_pending_beeps;   /* alerta adiado ate o fim do boot */
+
 
 /****************************************************************************
  * Private Functions
@@ -272,13 +277,23 @@ static void app_cycle_ok(void)
   old_level = alerts_level();
   beeps = alerts_update(g_heat_index_c_x100, now);
 
-  if (alerts_level() == ALERTS_NORMAL && old_level != ALERTS_NORMAL)
+  if (g_booting != 0U)
+    {
+      /* Durante o boot (splash + bipes de inicializacao): nao toca
+       * agora para nao cortar os bipes curtos/longo. Guarda o pedido
+       * em g_pending_beeps para o app_boot_task tocar depois. */
+      if (beeps != 0U)
+        {
+          g_pending_beeps = beeps;
+        }
+    }
+  else if (alerts_level() == ALERTS_NORMAL && old_level != ALERTS_NORMAL)
     {
       buzzer_stop();
     }
   else if (beeps != 0U)
     {
-      buzzer_beep(beeps, 150U, 150U);
+      buzzer_beep(beeps, APP_BEEP_MS, APP_BEEP_MS);
     }
 
   app_update_leds();
@@ -398,6 +413,7 @@ static void app_buttons_task(uint32_t now)
       case BTN1_PRESS:
         alerts_silence();
         buzzer_stop();
+        g_pending_beeps = 0U;   /* cancela bipe de boot pendente */
         break;
 
       case BTN2_SHORT:
@@ -408,7 +424,13 @@ static void app_buttons_task(uint32_t now)
       case BTN2_LONG:
 
         g_inicia_oled_impressao = INICIA_RECONFIG; /* muda o estado do inicia_oled_impressao para "reconfigurando", quando solicitado o comando.*/ 
-        g_inicia_ms = millis() + APP_INICIA_MS; /* Grava em g_inicia_ms o tempo que a impressao de reinicia deve permanecer */
+        g_inicia_ms = millis() + APP_INICIA_MS;
+        
+        g_boot_ms = g_inicia_ms - APP_INICIA_MS;
+        g_booting = 1U;
+        g_boot_beeps = 0U;
+        g_pending_beeps = 0U;
+        buzzer_stop();/* Grava em g_inicia_ms o tempo que a impressao de reinicia deve permanecer */
 
         g_i2c_init_ret = i2c_bus_init();
 
@@ -447,7 +469,38 @@ static void app_buttons_task(uint32_t now)
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+static void app_boot_task(uint32_t now)
+{
+  uint32_t elapsed;
 
+  if (g_booting == 0U)
+    {
+      return;
+    }
+
+  elapsed = (uint32_t)(now - g_boot_ms);
+
+  if (g_boot_beeps < APP_BOOT_BEEP_COUNT)
+    {
+      if (elapsed >= (g_boot_beeps + 1U) * APP_BOOT_BEEP_INTERVAL_MS)
+        {
+          g_boot_beeps++;
+          buzzer_beep(1U,
+                      g_boot_beeps == APP_BOOT_BEEP_COUNT
+                        ? APP_BOOT_LAST_BEEP_MS : APP_BEEP_MS,
+                      APP_BEEP_MS);
+        }
+    }
+  else if (elapsed >= APP_INICIA_MS + APP_BOOT_ALERT_GAP_MS)
+    {
+      g_booting = 0U;
+      if (g_pending_beeps != 0U)
+        {
+          buzzer_beep(g_pending_beeps, APP_BEEP_MS, APP_BEEP_MS);
+          g_pending_beeps = 0U;
+        }
+    }
+}
 void setup(void)
 {
   leds_init();
@@ -467,6 +520,11 @@ void setup(void)
   g_inicia_oled_impressao = INICIA_AGUARDA; 
   g_inicia_ms = millis() + APP_INICIA_MS;
 
+  g_boot_ms = g_inicia_ms - APP_INICIA_MS;
+  g_booting = 1U;
+  g_boot_beeps = 0U;
+  g_pending_beeps = 0U;
+
   g_last_read_ms = millis();
   app_render_ui();
 }
@@ -485,6 +543,10 @@ void loop(void)
     {
       sensor_start();
     }
+
+  app_boot_task(millis());
+  leds_task(now);
+  buzzer_task(millis());
 
   leds_task(now);
   buzzer_task(now);
