@@ -426,6 +426,10 @@ int stm32_i2c1_recover(uint8_t scl_port, uint8_t scl_pin,
 {
   int i;
 
+  /* Habilita o clock antes de acessar os registradores do I2C1. */
+
+  stm32_rcc_enable_i2c1();
+
   /* Desliga o periferico para assumir os pinos como GPIO */
 
   modifyreg32(I2C1_REG(STM32_I2C_CR1), I2C_CR1_PE, 0);
