@@ -10,7 +10,6 @@
  ****************************************************************************/
 
 #include "buttons.h"
-#include "app_config.h"
 #include "arduino.h"
 #include "board.h"
 
@@ -49,7 +48,7 @@ static void buttons_process(uint8_t button, uint32_t now)
     }
 
   if ((uint32_t)(now - g_buttons[button].last_change_ms) >=
-      APP_BTN_DEBOUNCE_MS)
+      BUTTONS_DEBOUNCE_MS)
     {
       if (g_buttons[button].stable_state != raw)
         {
@@ -77,7 +76,7 @@ static void buttons_process(uint8_t button, uint32_t now)
 
                   duration = now - g_buttons[button].press_start_ms;
 
-                  if ((duration < APP_BTN_SHORT_MAX_MS) &&
+                  if ((duration < BUTTONS_SHORT_MAX_MS) &&
                       (g_button_event == BTN_NONE))
                     {
                       g_button_event = BTN2_SHORT;
@@ -92,7 +91,7 @@ static void buttons_process(uint8_t button, uint32_t now)
       (g_buttons[button].long_event_sent == 0U))
     {
       if ((uint32_t)(now - g_buttons[button].press_start_ms) >=
-          APP_BTN_LONG_PRESS_MS)
+          BUTTONS_LONG_PRESS_MS)
         {
           g_buttons[button].long_event_sent = 1U;
 

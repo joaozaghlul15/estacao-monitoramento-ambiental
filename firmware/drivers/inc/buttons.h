@@ -9,6 +9,14 @@
 
 #include <stdint.h>
 
+#define BUTTONS_DEBOUNCE_MS       25U
+#define BUTTONS_LONG_PRESS_MS     5000U
+
+/* Botao 2: abaixo de BUTTONS_SHORT_MAX_MS e toque curto; de
+ * BUTTONS_SHORT_MAX_MS ate abaixo de BUTTONS_LONG_PRESS_MS nao ha evento. */
+
+#define BUTTONS_SHORT_MAX_MS      2000U
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/

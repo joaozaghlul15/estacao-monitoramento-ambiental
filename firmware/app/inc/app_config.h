@@ -20,12 +20,4 @@
 
 #define APP_SENSOR_PERIOD_MS      2000U
 
-#define APP_BTN_DEBOUNCE_MS       25U
-#define APP_BTN_LONG_PRESS_MS     5000U
-
-/* Botao 2: abaixo de APP_BTN_SHORT_MAX_MS e toque curto; de
- * APP_BTN_SHORT_MAX_MS ate abaixo de APP_BTN_LONG_PRESS_MS nao ha evento. */
-
-#define APP_BTN_SHORT_MAX_MS      2000U
-
 #endif /* __APP_INC_APP_CONFIG_H */
