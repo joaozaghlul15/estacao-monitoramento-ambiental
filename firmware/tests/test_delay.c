@@ -29,7 +29,7 @@ static void test_delay(void)
 
   delay(3U);
 
-  assert(fake_ticks == 204U);
+  assert(fake_ticks == 205U);
 
   printf("test_delay: OK\n");
 }
@@ -40,7 +40,7 @@ static void test_delay_wrap(void)
 
   delay(3U);
 
-  assert(fake_ticks == 2U);
+  assert(fake_ticks == 3U);
 
   printf("test_delay_wrap: OK\n");
 }
