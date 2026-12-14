@@ -183,6 +183,8 @@ test:
 	$(TESTDIR)/test_buttons
 	$(TESTCC) $(TESTFLAGS) tests/test_heat_index.c app/src/heat_index.c -o $(TESTDIR)/test_heat_index
 	$(TESTDIR)/test_heat_index
+	$(TESTCC) $(TESTFLAGS) tests/test_alerts.c app/src/alerts.c -o $(TESTDIR)/test_alerts
+	$(TESTDIR)/test_alerts
 	$(TESTCC) $(TESTFLAGS) tests/test_bme280.c drivers/src/bme280.c tests/mock_i2c_bus.c -o $(TESTDIR)/test_bme280
 	$(TESTDIR)/test_bme280
 	$(TESTCC) $(TESTFLAGS) tests/test_format.c app/src/format.c -o $(TESTDIR)/test_format
