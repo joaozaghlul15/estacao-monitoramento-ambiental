@@ -90,4 +90,25 @@ int i2c_bus_write(uint8_t addr, const uint8_t *buf, uint32_t len);
 
 int i2c_bus_read_reg(uint8_t addr, uint8_t reg, uint8_t *buf, uint32_t len);
 
+/****************************************************************************
+ * Name: i2c_bus_read
+ *
+ * Description:
+ *   Leitura simples, sem registro: START + endereco + R e le len bytes
+ *   (o ultimo com NACK). Usada por dispositivos baseados em comandos
+ *   (como o AHT20), em que nao ha registrador: os dados sao lidos a
+ *   partir do estado em que o dispositivo esta.
+ *
+ * Input Parameters:
+ *   addr - endereco de 7 bits do dispositivo
+ *   buf  - destino dos bytes
+ *   len  - quantidade de bytes, pelo menos 1
+ *
+ * Returned Value:
+ *   I2C_BUS_OK ou um codigo de erro I2C_BUS_ERR_*.
+ *
+ ****************************************************************************/
+
+int i2c_bus_read(uint8_t addr, uint8_t *buf, uint32_t len);
+
 #endif /* __HAL_INC_I2C_BUS_H */

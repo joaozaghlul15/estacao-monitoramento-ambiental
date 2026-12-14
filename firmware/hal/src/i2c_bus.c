@@ -100,3 +100,8 @@ int i2c_bus_read_reg(uint8_t addr, uint8_t reg, uint8_t *buf, uint32_t len)
 {
   return i2c_bus_handle_error(stm32_i2c1_write_read(addr, reg, buf, len));
 }
+
+int i2c_bus_read(uint8_t addr, uint8_t *buf, uint32_t len)
+{
+  return i2c_bus_handle_error(stm32_i2c1_read(addr, buf, len));
+}

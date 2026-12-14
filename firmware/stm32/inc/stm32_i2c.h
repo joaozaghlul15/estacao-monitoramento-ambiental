@@ -133,4 +133,26 @@ int stm32_i2c1_write_read(uint8_t addr, uint8_t reg,
 int stm32_i2c1_recover(uint8_t scl_port, uint8_t scl_pin,
                        uint8_t sda_port, uint8_t sda_pin);
 
+/****************************************************************************
+ * Name: stm32_i2c1_read
+ *
+ * Description:
+ *   Leitura simples (sem escrever registrador antes): START, endereco + R,
+ *   len bytes (o ultimo com NACK), STOP. Usada por dispositivos baseados em
+ *   comandos (como o AHT20), em que nao ha registrador: o dispositivo
+ *   devolve os dados a partir do estado em que esta.
+ *
+ * Input Parameters:
+ *   addr - endereco de 7 bits do escravo (ex.: 0x38)
+ *   buf  - destino dos bytes lidos
+ *   len  - quantidade de bytes, pelo menos 1
+ *
+ * Returned Value:
+ *   STM32_I2C_OK, STM32_I2C_ERR_NACK, STM32_I2C_ERR_TIMEOUT,
+ *   STM32_I2C_ERR_BUS ou STM32_I2C_ERR_PARAM.
+ *
+ ****************************************************************************/
+
+int stm32_i2c1_read(uint8_t addr, uint8_t *buf, uint32_t len);
+
 #endif /* __STM32_INC_STM32_I2C_H */

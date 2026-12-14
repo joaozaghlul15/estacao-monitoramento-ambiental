@@ -187,6 +187,10 @@ test:
 	$(TESTDIR)/test_alerts
 	$(TESTCC) $(TESTFLAGS) tests/test_bme280.c drivers/src/bme280.c tests/mock_i2c_bus.c -o $(TESTDIR)/test_bme280
 	$(TESTDIR)/test_bme280
+	$(TESTCC) $(TESTFLAGS) tests/test_bmp280.c drivers/src/bmp280.c tests/mock_i2c_bus.c -o $(TESTDIR)/test_bmp280
+	$(TESTDIR)/test_bmp280
+	$(TESTCC) $(TESTFLAGS) tests/test_aht20.c drivers/src/aht20.c tests/mock_i2c_bus.c hal/src/delay.c -o $(TESTDIR)/test_aht20
+	$(TESTDIR)/test_aht20
 	$(TESTCC) $(TESTFLAGS) tests/test_format.c app/src/format.c -o $(TESTDIR)/test_format
 	$(TESTDIR)/test_format
 	$(TESTCC) $(TESTFLAGS) tests/test_ssd1306.c drivers/src/ssd1306.c drivers/src/ssd1306_font.c tests/mock_i2c_bus.c -o $(TESTDIR)/test_ssd1306

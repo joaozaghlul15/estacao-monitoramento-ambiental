@@ -421,6 +421,36 @@ int stm32_i2c1_write_read(uint8_t addr, uint8_t reg,
   return STM32_I2C_OK;
 }
 
+int stm32_i2c1_read(uint8_t addr, uint8_t *buf, uint32_t len)
+{
+  int ret;
+
+  if (addr > 0x7F || buf == NULL || len == 0)
+    {
+      return STM32_I2C_ERR_PARAM;
+    }
+
+  ret = i2c_wait_idle();
+  if (ret != STM32_I2C_OK)
+    {
+      return ret;
+    }
+
+  ret = i2c_start(addr, I2C_DIR_READ);
+  if (ret != STM32_I2C_OK)
+    {
+      return i2c_abort(ret);
+    }
+
+  ret = i2c_receive(buf, len);
+  if (ret != STM32_I2C_OK)
+    {
+      return i2c_abort(ret);
+    }
+
+  return STM32_I2C_OK;
+}
+
 int stm32_i2c1_recover(uint8_t scl_port, uint8_t scl_pin,
                        uint8_t sda_port, uint8_t sda_pin)
 {

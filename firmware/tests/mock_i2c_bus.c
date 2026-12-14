@@ -247,3 +247,37 @@ int i2c_bus_read_reg(uint8_t addr, uint8_t reg, uint8_t *buf, uint32_t len)
 
   return I2C_BUS_OK;
 }
+
+int i2c_bus_read(uint8_t addr, uint8_t *buf, uint32_t len)
+{
+  struct mock_i2c_device *dev;
+  uint32_t i;
+  int err;
+
+  if (addr > 0x7F || buf == NULL || len == 0)
+    {
+      return I2C_BUS_ERR_PARAM;
+    }
+
+  g_mock_read_count++;
+  g_mock_last_addr = addr;
+
+  err = mock_take_fail();
+  if (err != I2C_BUS_OK)
+    {
+      return err;
+    }
+
+  dev = mock_find(addr);
+  if (dev == NULL)
+    {
+      return I2C_BUS_ERR_NACK;
+    }
+
+  for (i = 0; i < len; i++)
+    {
+      buf[i] = dev->regs[i];
+    }
+
+  return I2C_BUS_OK;
+}

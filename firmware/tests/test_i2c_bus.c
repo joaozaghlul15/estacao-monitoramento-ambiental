@@ -115,6 +115,15 @@ int stm32_i2c1_write_read(uint8_t addr, uint8_t reg,
   return g_ret_transfer;
 }
 
+int stm32_i2c1_read(uint8_t addr, uint8_t *buf, uint32_t len)
+{
+  record('P');
+  g_last_addr = addr;
+  g_last_buf = buf;
+  g_last_len = len;
+  return g_ret_transfer;
+}
+
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
