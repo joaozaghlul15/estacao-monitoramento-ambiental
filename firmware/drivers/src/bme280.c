@@ -346,6 +346,27 @@ static uint32_t bme280_compensate_h(int32_t adc_h, int32_t t_fine)
   return (uint32_t)(v >> 12);
 }
 
+/* Espera o sensor terminar de copiar a calibracao da NVM (im_update = 0).
+ * Uma leitura que falhe durante o reset conta como "ainda nao terminou". */
+
+static int bme280_wait_nvm(void)
+{
+  uint8_t status;
+  int ret = I2C_BUS_OK;
+  int i;
+
+  for (i = 0; i < BME280_RESET_POLL_MAX; i++)
+    {
+      ret = i2c_bus_read_reg(g_bme280_addr, BME280_REG_STATUS, &status, 1);
+      if (ret == I2C_BUS_OK && (status & BME280_STATUS_IM_UPDATE) == 0)
+        {
+          return BME280_OK;
+        }
+    }
+
+  return ret != I2C_BUS_OK ? ret : BME280_ERR_RESET;
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -357,6 +378,12 @@ int bme280_init(void)
   g_bme280_ready = 0;
 
   ret = bme280_probe();
+  if (ret != BME280_OK)
+    {
+      return ret;
+    }
+
+  ret = bme280_wait_nvm();
   if (ret != BME280_OK)
     {
       return ret;
@@ -380,9 +407,7 @@ int bme280_init(void)
 
 int bme280_reconfigure(void)
 {
-  uint8_t status;
   int ret;
-  int i;
 
   g_bme280_ready = 0;
 
@@ -398,21 +423,10 @@ int bme280_reconfigure(void)
       return ret;
     }
 
-  /* Espera im_update voltar a 0. Uma leitura que falhe durante o reset
-   * conta como "ainda nao terminou". */
-
-  for (i = 0; i < BME280_RESET_POLL_MAX; i++)
+  ret = bme280_wait_nvm();
+  if (ret != BME280_OK)
     {
-      ret = i2c_bus_read_reg(g_bme280_addr, BME280_REG_STATUS, &status, 1);
-      if (ret == I2C_BUS_OK && (status & BME280_STATUS_IM_UPDATE) == 0)
-        {
-          break;
-        }
-    }
-
-  if (i == BME280_RESET_POLL_MAX)
-    {
-      return BME280_ERR_RESET;
+      return ret;
     }
 
   return bme280_init();
