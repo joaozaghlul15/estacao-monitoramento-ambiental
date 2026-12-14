@@ -487,7 +487,7 @@ static void app_boot_task(uint32_t now)
           g_boot_beeps++;
           buzzer_beep(1U,
                       g_boot_beeps == APP_BOOT_BEEP_COUNT
-                        ? APP_BOOT_LAST_BEEP_MS : APP_BEEP_MS,
+                        ? APP_BOOT_LAST_BEEP_MS : APP_BOOT_FIRST_BEEP_MS,
                       APP_BEEP_MS);
         }
     }
