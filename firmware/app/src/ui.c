@@ -56,22 +56,29 @@ static void ui_line(uint8_t page, const char *label, int32_t tenths,
  * Devolve o comprimento em caracteres (sem '\0'). */
 
 static uint32_t ui_build_line(char *buf, uint32_t size, const char *label,
-                              int32_t tenths)
+                              const char *unit, int32_t tenths,
+                              uint8_t decimals)
 {
-  char num[FORMAT_DEC1_MAX_LEN];          /* buffer temporario do numero ("25,1") */
-  uint32_t len = 0;                       /* comprimento atual da linha montada */
-  const char *p;                          /* ponteiro de iteracao */
+  char num[FORMAT_DEC1_MAX_LEN];
+  uint32_t len = 0;
+  const char *p;
 
-  (void)format_dec1(num, sizeof(num), tenths);    /* converte decimos para texto ("25,1") */
+  /* decimals=1: "25,1" (decimos); decimals=0: "1007" (inteiro, arredondado). */
+  if (decimals != 0U)
+    {
+      (void)format_dec1(num, sizeof(num), tenths);
+    }
+  else
+    {
+      (void)format_int(num, sizeof(num), ui_div10(tenths));
+    }
 
-  for (p = label; *p != '\0' && len + 1U < size; p++)   /* copia o rotulo */
-    { buf[len++] = *p; }
+  for (p = label; *p != '\0' && len + 1U < size; p++) { buf[len++] = *p; }
+  for (p = num;   *p != '\0' && len + 1U < size; p++) { buf[len++] = *p; }
+  for (p = unit;  *p != '\0' && len + 1U < size; p++) { buf[len++] = *p; }
 
-  for (p = num; *p != '\0' && len + 1U < size; p++)     /* copia o numero */
-    { buf[len++] = *p; }
-
-  buf[len] = '\0';                        /* termina a string */
-  return len;                             /* devolve o comprimento */
+  buf[len] = '\0';
+  return len;
 }
 
 /* Desenha "buf" em 2x, centralizado horizontalmente, na pagina "page". */
@@ -86,18 +93,20 @@ static void ui_draw_scaled_left(uint8_t page, const char *buf, uint32_t len)
 
 int ui_imprim_temp_IC(int32_t temp_c_x100, int32_t heat_c_x100)
 {
-  char buf[24];                                                              /* buffer da linha ("Temp: 25,1") */
-  uint32_t len;                                                              /* comprimento montado */
+  char buf[24];
+  uint32_t len;
 
-  ssd1306_clear();                                                           /* apaga o framebuffer */
+  ssd1306_clear();
 
-  len = ui_build_line(buf, sizeof(buf), "Temp: ", ui_div10(temp_c_x100));    /* "Temp: 25,1" */
-  ui_draw_scaled_left(1U, buf, len);                                     /* metade de cima (pag 1) */
+  len = ui_build_line(buf, sizeof(buf), "T: ", SSD1306_DEGREE_STR "C",
+                      ui_div10(temp_c_x100), 1U);
+  ui_draw_scaled_left(1U, buf, len);
 
-  len = ui_build_line(buf, sizeof(buf), "IC: ", ui_div10(heat_c_x100));      /* "IC: 26,5" */
-  ui_draw_scaled_left(5U, buf, len);                                     /* metade de baixo (pag 5) */
+  len = ui_build_line(buf, sizeof(buf), "IC: ", SSD1306_DEGREE_STR "C",
+                      ui_div10(heat_c_x100), 1U);
+  ui_draw_scaled_left(5U, buf, len);
 
-  return ssd1306_update();                                                   /* envia ao display */
+  return ssd1306_update();
 }
 
 int ui_imprim_hum_press(uint32_t hum_x100, uint32_t press_pa)
@@ -107,11 +116,14 @@ int ui_imprim_hum_press(uint32_t hum_x100, uint32_t press_pa)
 
   ssd1306_clear();
 
-  len = ui_build_line(buf, sizeof(buf), "Umid: ", ui_div10((int32_t)hum_x100));   /* "Umid: 50,0" */
-  ui_draw_scaled_left(1U, buf, len);                                          /* metade de cima */
+  len = ui_build_line(buf, sizeof(buf), "U: ", "%",
+                      ui_div10((int32_t)hum_x100), 1U);
+  ui_draw_scaled_left(1U, buf, len);
 
-  len = ui_build_line(buf, sizeof(buf), "P: ", ui_div10((int32_t)press_pa));      /* "P: 1006,6" */
-  ui_draw_scaled_left(5U, buf, len);                                          /* metade de baixo */
+  /* Pressao em inteiro (hPa arredondado): decimals=0 -> ui_div10 de novo */
+  len = ui_build_line(buf, sizeof(buf), "P: ", "hPa",
+                      ui_div10((int32_t)press_pa), 0U);
+  ui_draw_scaled_left(5U, buf, len);
 
   return ssd1306_update();
 }
@@ -123,11 +135,13 @@ int ui_imprim_temp_hum(int32_t temp_c_x100, uint32_t hum_x100)
 
   ssd1306_clear();
 
-  len = ui_build_line(buf, sizeof(buf), "Temp: ", ui_div10(temp_c_x100));         /* "Temp: 25,1" */
-  ui_draw_scaled_left(1U, buf, len);                                          /* metade de cima */
+  len = ui_build_line(buf, sizeof(buf), "T: ", SSD1306_DEGREE_STR "C",
+                      ui_div10(temp_c_x100), 1U);
+  ui_draw_scaled_left(1U, buf, len);
 
-  len = ui_build_line(buf, sizeof(buf), "Umid: ", ui_div10((int32_t)hum_x100));   /* "Umid: 50,0" */
-  ui_draw_scaled_left(5U, buf, len);                                          /* metade de baixo */
+  len = ui_build_line(buf, sizeof(buf), "U: ", "%",
+                      ui_div10((int32_t)hum_x100), 1U);
+  ui_draw_scaled_left(5U, buf, len);
 
   return ssd1306_update();
 }
