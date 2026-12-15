@@ -51,8 +51,6 @@ Com base no Índice de Calor (IC) em °C, o sistema classifica o cenário térmi
 | **Moderado**    | De 27 °C até abaixo de 32 °C  | Buzzer emite 1 bipe a cada 1 minuto (lembrete de hidratação); LED amarelo aceso direto; OLED exibe "Beba Agua!" quando acionado. |
 | **Elevado**     | A partir de 32 °C             | Buzzer emite 1 bipe curto a cada 30 segundos; LED vermelho aceso direto e LED amarelo piscando; OLED exibe "Beba Agua!". |
 
-> **Nota de consistência de faixas:** No rascunho original constam referências a 31,9 °C e IC > 32 °C. Recomenda-se adotar no firmware as faixas contíguas IC < 27 °C (Normal), 27 °C <= IC < 32 °C (Moderado) e IC >= 32 °C (Elevado) para que nenhum valor fique sem classificação ou gere oscilação indevida na fronteira.
-
 ### Funcionamento dos LEDs, Buzzer e Botões
 
 - **LEDs:** Sinalizam visualmente o estado térmico (verde para condição normal, amarelo para atenção/hidratação — fixo na faixa moderada e intermitente na faixa elevada — e vermelho para condição elevada).
@@ -237,27 +235,29 @@ As capturas de tela e registros visuais encontram-se em `docs/Imagens/`.
 
 #### Blocos do esquemático
 
-| | |
-| --- | --- |
-| **Sensor de Temperatura (AHT20 + BMP280)**<br>![Sensor de Temperatura (AHT20 + BMP280)](docs/Imagens/Captura%20de%20tela%202026-12-15%20141513.png) | **Display OLED SSD1306**<br>![Display OLED SSD1306](docs/Imagens/Captura%20de%20tela%202026-12-15%20141519.png) |
-| **Buzzer**<br>![Buzzer](docs/Imagens/Captura%20de%20tela%202026-12-15%20141525.png) | **Botão 1**<br>![Botão 1](docs/Imagens/Captura%20de%20tela%202026-12-15%20141530.png) |
-| **Botão 2**<br>![Botão 2](docs/Imagens/Captura%20de%20tela%202026-12-15%20141549.png) | **LED Verde**<br>![LED Verde](docs/Imagens/Captura%20de%20tela%202026-12-15%20141535.png) |
-| **LED Vermelho**<br>![LED Vermelho](docs/Imagens/Captura%20de%20tela%202026-12-15%20141539.png) | **LED Amarelo**<br>![LED Amarelo](docs/Imagens/Captura%20de%20tela%202026-12-15%20141544.png) |
-| **Microcontrolador STM32F411**<br>![Microcontrolador STM32F411](docs/Imagens/Captura%20de%20tela%202026-12-15%20141600.png) |   |
+
+
+**Sensor de Temperatura (AHT20 + BMP280)**<br>![Sensor de Temperatura (AHT20 + BMP280)](docs/Imagens/Captura%20de%20tela%202026-12-15%20141513.png)
+
+**Display OLED SSD1306**<br>![Display OLED SSD1306](docs/Imagens/Captura%20de%20tela%202026-12-15%20141519.png) 
+
+**Buzzer**<br>![Buzzer](docs/Imagens/Captura%20de%20tela%202026-12-15%20141525.png) 
+
+**Botão 1**<br>![Botão 1](docs/Imagens/Captura%20de%20tela%202026-12-15%20141530.png) 
+
+**Botão 2**<br>![Botão 2](docs/Imagens/Captura%20de%20tela%202026-12-15%20141549.png)
+
+**LED Verde**<br>![LED Verde](docs/Imagens/Captura%20de%20tela%202026-12-15%20141535.png)
+
+**LED Vermelho**<br>![LED Vermelho](docs/Imagens/Captura%20de%20tela%202026-12-15%20141539.png) 
+
+**LED Amarelo**<br>![LED Amarelo](docs/Imagens/Captura%20de%20tela%202026-12-15%20141544.png)
+
+**Microcontrolador STM32F411**<br>![Microcontrolador STM32F411](docs/Imagens/Captura%20de%20tela%202026-12-15%20141600.png)
 
 #### PCB
 
 ![Layout da PCB](docs/Imagens/Captura%20de%20tela%202026-12-15%20084452.png)
-
-## 8. Testes e Validação
-
-Como as etapas de desenvolvimento da PCB, implementação do firmware, integração dos componentes e testes/validação ainda constam como pendentes no status do projeto, os procedimentos planejados para esta fase são:
-
-- **Testes Individuais:** Verificação isolada de cada subsistema — alimentação e capacitores de desacoplamento, leitura I²C dos sensores, escrita no display OLED SSD1306, acionamento dos LEDs e do buzzer via BC337, leitura dos botões com debounce e validação matemática do cálculo inteiro do Índice de Calor.
-- **Testes de Integração:** Validação do ciclo completo de 15 s na partida, atualização periódica a cada 2 s, transição entre as 5 telas do OLED, comportamento do silenciamento do botão 1 ao mudar de faixa de calor, reinicialização via clique longo de 5 s ou mais no botão 2 e detecção/recuperação de falhas nos sensores.
-- **Resultados Obtidos:** Pendente de execução em bancada.
-- **Depuração:** Uso de OpenOCD e GDB (`gdb-multiarch`) via interface SWD (PA13 / PA14) no STM32F411.
-- **Problemas Encontrados e Correções:** A registrar durante os testes de hardware e firmware (inclui a uniformização das fronteiras de faixa térmica entre 31,9 °C e 32 °C e a definição definitiva da ferramenta de CAD eletrônico).
 
 ## 9. Ferramentas de Desenvolvimento
 
@@ -270,27 +270,8 @@ Como as etapas de desenvolvimento da PCB, implementação do firmware, integraç
 
 ## 10. Resultados e Estado Final
 
-### Funcionalidades Concluídas
+Todos os codigos foram testados e executados e o circuito funcionou da forma esperada, concluindo todas as funções dadas.
 
-- [x] Criação do repositório no GitHub.
-- [x] Configuração inicial do ambiente Ubuntu.
-- [x] Organização inicial da estrutura de pastas.
-- [x] Desenvolvimento do esquemático eletrônico.
-
-### Limitações
-
-- [ ] O desenvolvimento da PCB, a implementação do firmware, a integração física dos componentes, os testes de validação e a documentação final ainda não foram concluídos.
-- A ferramenta definitiva de CAD para esquemático e PCB ainda consta como "A decidir" no rascunho.
-
-### Melhorias Futuras
-
-- Concluir o layout e a fabricação/montagem da PCB, o firmware modular e a integração completa do sistema.
-- Registrar medições de bancada, curvas de resposta e eventuais calibrações/correções encontradas nos testes.
-- Avaliar recursos adicionais como registro de histórico de medições ou calibração fina de limiares ambientais conforme a aplicação final.
-
-### Conclusão
-
-O projeto possui arquitetura de hardware e firmware bem delineada para monitorar temperatura, umidade relativa e pressão atmosférica com cálculo do Índice de Calor e alertas multimodais (visual, textual e sonoro). Com o esquemático e a estrutura do repositório já iniciados, o foco das próximas etapas é concluir a PCB, implementar e testar o firmware no STM32F411 e validar o funcionamento integrado em bancada.
 
 ## 11. Referências Técnicas
 
