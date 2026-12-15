@@ -2,7 +2,7 @@
  * tests/test_ui.c
  *
  *   Testes das telas do OLED que tem desenho proprio. Hoje: "Beba Agua!",
- *   em letras grandes cobrindo a tela, com o acento do A desenhado.
+ *   em letras grandes cobrindo a tela.
  *   Com -v o teste imprime a tela em ASCII.
  *
  ****************************************************************************/
@@ -90,12 +90,9 @@ static void test_drink_water(int verbose)
   assert(ssd1306_get_pixel(18, 0) == 1);
   assert(ssd1306_get_pixel(17, 0) == 0);
 
-  /* Faixa entre as linhas: so o acento (sobre o A, x de 10 a 29). */
+  /* Faixa entre as linhas fica vazia. */
 
-  assert(any_on(10, 29, 29, 34));
-  assert(!any_on(34, 28, 127, 35));
-  assert(!any_on(0, 28, 127, 28));
-  assert(!any_on(0, 35, 127, 35));
+  assert(!any_on(0, 28, 127, 35));
 
   /* "Agua!": A comeca em x = 10, y = 36; a coluna 0 do A (0x7E) tem a
    * linha 1 acesa, a linha 0 apagada. */
