@@ -6,6 +6,10 @@
  *   de calor, aplica as regras de alerta e atualiza LEDs, buzzer e OLED.
  *   Nada bloqueia: o tempo vem de millis().
  *
+ *   Sempre que o buzzer toca (lembrete de 1 em 1 minuto ou alerta), o OLED
+ *   mostra "Beba Agua!" em letras grandes por APP_WATER_MSG_MS e depois
+ *   volta para a tela normal.
+ *
  *   Um ciclo de leitura tem duas etapas, para nao esperar os 80 ms do AHT20:
  *     sensor_start()   a cada APP_SENSOR_PERIOD_MS: le o BMP280 e dispara o
  *                      AHT20;
@@ -62,10 +66,26 @@ static uint8_t g_measuring;       /* 1 entre o disparo e a coleta */
 static uint8_t g_have_sample;     /* ha leitura valida para mostrar */
 static uint8_t g_screen = UI_SCREEN_MEASUREMENTS;
 static uint8_t g_fail_streak;     /* ciclos seguidos com falha */
+static uint32_t g_last_beep_ms;   /* ultimo bipe (base do lembrete) */
+static uint32_t g_water_msg_ms;   /* inicio da mensagem "Beba Agua!" */
+static uint8_t g_water_msg;       /* 1 enquanto a mensagem esta na tela */
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/* Toca n bipes e passa a mostrar "Beba Agua!". Nao desenha: quem chama
+ * atualiza a tela depois. */
+
+static void app_beep(uint8_t n)
+{
+  uint32_t now = millis();
+
+  buzzer_beep(n, APP_BEEP_ON_MS, APP_BEEP_OFF_MS);
+  g_last_beep_ms = now;
+  g_water_msg_ms = now;
+  g_water_msg = 1U;
+}
 
 static int app_sensors_failed(void)
 {
@@ -166,7 +186,11 @@ static void app_render_ui(void)
         }
     }
 
-  if (app_sensors_failed())
+  if (g_water_msg != 0U)
+    {
+      g_ssd1306_update_ret = ui_show_drink_water();
+    }
+  else if (app_sensors_failed())
     {
       g_ssd1306_update_ret = ui_show_error(app_error_code());
     }
@@ -217,7 +241,7 @@ static void app_cycle_ok(void)
     }
   else if (beeps != 0U)
     {
-      buzzer_beep(beeps, 150U, 150U);
+      app_beep(beeps);
     }
 
   app_update_leds();
@@ -337,6 +361,14 @@ static void app_buttons_task(uint32_t now)
       case BTN1_PRESS:
         alerts_silence();
         buzzer_stop();
+
+        /* Tambem tira o "Beba Agua!" da tela. */
+
+        if (g_water_msg != 0U)
+          {
+            g_water_msg = 0U;
+            app_render_ui();
+          }
         break;
 
       case BTN2_SHORT:
@@ -387,6 +419,23 @@ static void app_buttons_task(uint32_t now)
     }
 }
 
+/* Lembrete de 1 em 1 minuto e fim da mensagem "Beba Agua!". */
+
+static void app_water_task(uint32_t now)
+{
+  if ((uint32_t)(now - g_last_beep_ms) >= APP_WATER_PERIOD_MS)
+    {
+      app_beep(APP_WATER_BEEPS);
+      app_render_ui();
+    }
+  else if (g_water_msg != 0U &&
+           (uint32_t)(now - g_water_msg_ms) >= APP_WATER_MSG_MS)
+    {
+      g_water_msg = 0U;
+      app_render_ui();
+    }
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -408,6 +457,7 @@ void setup(void)
   g_ssd1306_init_ret = ssd1306_init();
 
   g_last_read_ms = millis();
+  g_last_beep_ms = g_last_read_ms;
   app_render_ui();
 }
 
@@ -426,6 +476,7 @@ void loop(void)
       sensor_start();
     }
 
+  app_water_task(now);
   leds_task(now);
   buzzer_task(now);
 }

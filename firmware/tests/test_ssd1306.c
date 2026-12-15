@@ -398,6 +398,69 @@ static void test_update(void)
  * Public Functions
  ****************************************************************************/
 
+/* Texto ampliado: cada pixel da fonte vira um quadrado scale x scale, em
+ * qualquer linha (fora do limite de pagina) e cortado na borda. */
+
+static void test_puts_scaled(void)
+{
+  const uint8_t *a = g_ssd1306_font['A' - SSD1306_FONT_FIRST];
+  uint8_t col;
+  uint8_t row;
+  uint8_t dx;
+  uint8_t dy;
+  uint32_t writes = mock_i2c_bus_write_count();
+
+  ssd1306_clear();
+
+  /* 'A' com escala 3 a partir de (10, 5): 15x21 pixels. */
+
+  ssd1306_puts_scaled(10, 5, "A", 3);
+
+  for (col = 0; col < SSD1306_FONT_ADVANCE; col++)
+    {
+      for (row = 0; row < 8; row++)
+        {
+          uint8_t on = col < SSD1306_FONT_WIDTH ? (a[col] >> row) & 1u : 0;
+
+          for (dx = 0; dx < 3; dx++)
+            {
+              for (dy = 0; dy < 3; dy++)
+                {
+                  assert(ssd1306_get_pixel(10 + col * 3 + dx,
+                                           5 + row * 3 + dy) == on);
+                }
+            }
+        }
+    }
+
+  /* Nada fora do retangulo do caractere. */
+
+  assert(ssd1306_get_pixel(9, 5) == 0);
+  assert(ssd1306_get_pixel(10, 4) == 0);
+
+  /* Avanco de 6 * scale por caractere; o cursor de texto nao muda. */
+
+  ssd1306_clear();
+  ssd1306_puts_scaled(0, 0, "II", 2);
+  assert(ssd1306_get_pixel(12 + 2 * 2, 0) == 1);   /* 'I' 2o: coluna 2 */
+  assert(ssd1306_get_pixel(2 * 2, 0) == 1);        /* 'I' 1o */
+
+  /* Escala 0 vira 1; NULL e ignorado; texto na borda e cortado. */
+
+  ssd1306_clear();
+  ssd1306_puts_scaled(0, 0, "A", 0);
+  assert(ssd1306_framebuffer()[1] == a[1]);
+  ssd1306_puts_scaled(0, 0, 0, 2);
+  ssd1306_puts_scaled(120, 60, "AAAA", 4);         /* nao pode estourar */
+  assert(ssd1306_get_pixel(120, 60) == 0);         /* coluna 0, linha 0 */
+  assert(ssd1306_get_pixel(124, 60) == 1);         /* coluna 1, linha 0 */
+  assert(ssd1306_get_pixel(127, 63) == 1);
+
+  /* Nao usa o barramento. */
+
+  assert(mock_i2c_bus_write_count() == writes);
+}
+
 int main(void)
 {
   assert(SSD1306_FB_SIZE == 1024);
@@ -409,6 +472,7 @@ int main(void)
   test_chars_and_cursor();
   test_wrap_and_end();
   test_update();
+  test_puts_scaled();
 
   printf("Todos os testes do SSD1306 passaram!\n");
 

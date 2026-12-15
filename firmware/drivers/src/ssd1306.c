@@ -326,6 +326,68 @@ void ssd1306_puts(const char *text)
     }
 }
 
+void ssd1306_puts_scaled(uint8_t x, uint8_t y, const char *text,
+                         uint8_t scale)
+{
+  const uint8_t *glyph;
+  uint32_t cx = x;
+  uint32_t col;
+  uint32_t row;
+  uint32_t dx;
+  uint32_t dy;
+  uint8_t code;
+  uint8_t on;
+
+  if (text == 0)
+    {
+      return;
+    }
+
+  if (scale == 0)
+    {
+      scale = 1;
+    }
+
+  for (; *text != '\0' && cx < SSD1306_WIDTH; text++)
+    {
+      code = (uint8_t)*text;
+
+      if (code < SSD1306_FONT_FIRST || code > SSD1306_FONT_LAST)
+        {
+          code = SSD1306_FONT_FALLBACK;
+        }
+
+      glyph = g_ssd1306_font[code - SSD1306_FONT_FIRST];
+
+      /* 5 colunas da fonte + 1 de espaco, cada uma com 8 linhas (a de
+       * baixo e vazia na fonte), ampliadas scale vezes. */
+
+      for (col = 0; col < SSD1306_FONT_ADVANCE; col++)
+        {
+          for (row = 0; row < 8; row++)
+            {
+              on = col < SSD1306_FONT_WIDTH ? (glyph[col] >> row) & 1u : 0;
+
+              for (dx = 0; dx < scale; dx++)
+                {
+                  for (dy = 0; dy < scale; dy++)
+                    {
+                      uint32_t px = cx + col * scale + dx;
+                      uint32_t py = y + row * scale + dy;
+
+                      if (px < SSD1306_WIDTH && py < SSD1306_HEIGHT)
+                        {
+                          ssd1306_set_pixel((uint8_t)px, (uint8_t)py, on);
+                        }
+                    }
+                }
+            }
+        }
+
+      cx += (uint32_t)SSD1306_FONT_ADVANCE * scale;
+    }
+}
+
 int ssd1306_update(void)
 {
   if (!g_ssd1306_ready)

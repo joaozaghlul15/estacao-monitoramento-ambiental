@@ -195,3 +195,5 @@ test:
 	$(TESTDIR)/test_format
 	$(TESTCC) $(TESTFLAGS) tests/test_ssd1306.c drivers/src/ssd1306.c drivers/src/ssd1306_font.c tests/mock_i2c_bus.c -o $(TESTDIR)/test_ssd1306
 	$(TESTDIR)/test_ssd1306
+	$(TESTCC) $(TESTFLAGS) tests/test_ui.c app/src/ui.c app/src/format.c drivers/src/ssd1306.c drivers/src/ssd1306_font.c tests/mock_i2c_bus.c -o $(TESTDIR)/test_ui
+	$(TESTDIR)/test_ui
