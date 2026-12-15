@@ -1,7 +1,7 @@
 Projeto:
     Estação de Monitoramento Ambiental Inteligente
 
-        Este projeto consiste no desenvolvimento de uma estação de monitoramento ambiental inteligente, capz dee realizar leitura de variaveis ambientais e fornecer alertas visuais e sonoros conforme as condições identificadas.
+        Este projeto consiste no desenvolvimento de uma estação de monitoramento ambiental inteligente, capaz de realizar leitura de variaveis ambientais e fornecer alertas visuais e sonoros conforme as condições identificadas.
         O sistema tem com objetivo monitorar temperatura,  umidade relativa do ar e pressão atimosferica, além de calcular o indice de calor para identificar situações de maior desconforto termico.
 
 Equipe:
@@ -12,15 +12,30 @@ Equipe:
 
 
 Funcionalidades Previstas:
+    Leitura de temperatura e umidade (AHT20) e de pressão atmosférica (BMP280) a cada 2 s.
+    Cálculo do índice de calor (equações da NOAA/Rothfusz, em aritmética inteira).
+    Cinco telas no display OLED.
+    Sinalização por LEDs verde, amarelo e vermelho.
+    Alertas sonoros por buzzer na inicialização, reinicializção, e que também servem de lembrete de hidratação.
+    Botões para silenciar o alerta, trocar de tela e reconfigurar os sensores.
+    Detecção de falha nos sensores, com código de erro na tela e nova tentativa de inicialização.
 
-    Leitura de temperatura, umidade relativa e pressão atmosférica.
-    Exibição das informações em um display OLED.
-    Cálculo do índice de calor.
-    Sinalização visual por LEDs.
-    Alertas sonoros por buzzer.
-    Botões para interação com o sistema.
-    Lembretes de hidratação em condições de maior calor.
+Funcionamento:
 
+    Nosso sistema funciona da seguinte maneira: apos a alimentação do sistema o oled apresenta uma tela ilustrativa escrita "Iniciando Sistema" que dura 15s, durante esse tempo o buzzer aciona 3 vezes, como ua maneira de avisar que o sistema esta ligando, uma em 5s outra em 10s e por ultimo em 15s, acompanhando o oled. 
+    Após os 15s iniciais, o oled começa a mostrar os dados que estamos medindo a partir de um modulo densor AHT20 + BMEP280, que são: temperatura, umidade e pressão, alem do resultado do calculo do indice de calor IC. Essas informações foram organizadas para serem compartilhadas com o usuario em 4 diferentes telas e uma ultima que mostra o status do alerta,podendo ser: normal, moderado ou elevado, e a função dos botões. As 4 telas sao divididas em:
+        1. Temperatura e Indice de calor;
+        2. Umidade e Pressão;
+        3. Temperatura e Umidade;
+        4. Todas as medições;
+    As faixas de temperatura para cada nivel foi registrada por nos, definidas como normal para IC < 27°C, moderada no intervalo 27°C < IC < 32°C e elvado com IC > 32, ela e baseada no indice de calor, que e calculado a partir da temperatura e da umidade utilizando as formulas de equações da NOAA e Rothfusz da seguinte maneira:
+        1. A temperatura medida (°C) é convertida para °F, porque os coeficientes da NOAA são definidos nessa unidade.
+        2. Primeiro aplica-se a fórmula simples, `IC = 1,1·T − 10,3 + 0,047·UR`, com T em °F e UR em %.
+        3. Se a média entre esse resultado e a temperatura for de 80 °F (26,7 °C) ou mais, o IC é recalculado com a equação de Rothfusz, uma regressão de 9 termos que combina T e UR. Nesse caso também são aplicados os ajustes da NOAA para ar muito seco (UR < 13%) e muito úmido (UR > 85%).
+        4. O resultado é convertido de volta para °C.
+
+
+    
 Hardware:
 
     STM322F411 Black Pill --> Unidade Central de Processamento.

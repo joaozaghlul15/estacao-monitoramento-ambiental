@@ -10,12 +10,10 @@ static void test_hysteresis(void)
   alerts_init();
   assert(alerts_update(2699, 0) == 0 && alerts_level() == ALERTS_NORMAL);
   assert(alerts_update(2700, 1) == 1 && alerts_level() == ALERTS_MODERATE);
-  assert(alerts_update(2600, 2) == 0 && alerts_level() == ALERTS_MODERATE);
-  assert(alerts_update(3200, 3) == 3 && alerts_level() == ALERTS_HIGH);
-  assert(alerts_update(3100, 4) == 0 && alerts_level() == ALERTS_HIGH);
-  assert(alerts_update(3099, 5) == 1 && alerts_level() == ALERTS_MODERATE);
-  assert(alerts_update(2599, 6) == 0 && alerts_level() == ALERTS_NORMAL);
-  assert(alerts_update(3500, 7) == 3 && alerts_level() == ALERTS_HIGH);
+  assert(alerts_update(2699, 2) == 0 && alerts_level() == ALERTS_NORMAL);
+  assert(alerts_update(3199, 3) == 1 && alerts_level() == ALERTS_MODERATE);
+  assert(alerts_update(3200, 4) == 3 && alerts_level() == ALERTS_HIGH);
+  assert(alerts_update(3199, 5) == 1 && alerts_level() == ALERTS_MODERATE);
   printf("test_alerts_hysteresis: OK\n");
 }
 

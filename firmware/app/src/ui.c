@@ -241,7 +241,7 @@ int ui_show_mute(void)
   ssd1306_scala_all("Buzzer", 2U);
 
   ssd1306_set_cursor((uint8_t)((SSD1306_WIDTH - w2) / 2U), 5U);
-  ssd1306_scala_all("mute", 2U);
+  ssd1306_scala_all("Mute!", 2U);
 
   return ssd1306_update();
 }
