@@ -72,6 +72,10 @@ int ui_show_status(enum alerts_level_e level);
 
 int ui_show_waiting(void);
 
+/*Immprime Bea Agua no oled*/
+
+int ui_show_water_alert(void);
+
 /* Reconfigurando o sensor (botao 2 longo). */
 
 int ui_show_reconfig(void);

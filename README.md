@@ -6,10 +6,10 @@ Projeto:
 
 Equipe:
 
-    João Pedro Sousa Zaghlul --> 12221EBI018
-    Julia Barbosa Okuzono --> 12121EAU015
-    Ryan Carlos Bruno Oliveira --> 12221EAU002
-
+    Nome	                    Matrícula
+    João Pedro Sousa Zaghlul	12221EBI018
+    Julia Barbosa Okuzono	    12121EAU015
+    Ryan Carlos Bruno Oliveira	12221EAU002
 
 Funcionalidades Previstas:
     Leitura de temperatura e umidade (AHT20) e de pressão atmosférica (BMP280) a cada 2 s.
@@ -33,18 +33,23 @@ Funcionamento:
         2. Primeiro aplica-se a fórmula simples, `IC = 1,1·T − 10,3 + 0,047·UR`, com T em °F e UR em %.
         3. Se a média entre esse resultado e a temperatura for de 80 °F (26,7 °C) ou mais, o IC é recalculado com a equação de Rothfusz, uma regressão de 9 termos que combina T e UR. Nesse caso também são aplicados os ajustes da NOAA para ar muito seco (UR < 13%) e muito úmido (UR > 85%).
         4. O resultado é convertido de volta para °C.
+    No projeto, o botão um tem uma função, silencia o buzzer, quando isso acontece o oled imprime uma mensagem, "Buzzer Mute!", mas sempre que o sensor muda de faixa de temperatura ele volta a apitar. Ja o botão dois conta com duas funções, com um click curto ele muda as telas do oled, permitindo o usuario escolher entre as 5 disponiveis, ja com um click longo( apertar por 5s ou mais), o sistema reinicia, e imprime no oled a mensagem de "reiniciando sistema".
+    o sensor de temperatura, assim que o sistema e conectado a alimeetacção, ja começa a operar impediatamente, ele atualiza a temperatura a cada 2s, enquanto o sistema esta ligado, possuindo uma boa precisão, seguindo ainda nesse quesito, o buzzer apita de acordo com a faixa de temperatura, quando ele e acionado o oled imprime "Beba Agua!", e os leds servem como aviso visual:
+        Normal (IC<27°C): Buzzer nao apita, led verde ligado.
+        Moderado (27°C<IC<31,9°C): Buzzer apita a cada um minuto (tempo escolhido para ser possivel ver na apresentação), e led amarelo fica ligado direto.
+        Elevado (IC>32°C): Buzzer apita a cada 30s (tempo escolhido para ser possivel ver na apresentação), oled mostra "Beba Agua!" , o led vermelho fica ligado direto e o amarelo pisca.
 
-
+    
     
 Hardware:
 
     STM322F411 Black Pill --> Unidade Central de Processamento.
-    BME280 --> Sensor de Medição de Temperatura, Umidade Relativa e Pressão Atmosferica
+    Móduloo Sensor AHT20 + BMP280 --> Sensor de Medição de Temperatura, Umidade Relativa e Pressão Atmosferica
     LED SSD1306 --> Display Led para a Exibição das Informações do Sistema
     LED Verde --> Indicação de Temperatura e índice de calor em condição normal
     LED Vermelho --> Alerta de temperatura ou indice de calor elevado
     LED Amarelo --> Lembrete de hidratação em condições de maior calor (tem dois tipos de indicação quue varia de accordo com a temperatura, Aceso -> 27 °C a 31,9 °C; Piscando -> => 32 °C)
-    Buzzer ativo 3,3V --> Emissão de Alerta Sonoro (temperaturas baixas e normais permanece desligado, na faixa de 27 °C a 31,9 °C ele emite 1 bipe a cada intervalo de 60 minutos, servindo como aviso de temperatura e lembrete parrra o consumo d'agua. Já em temperaturaas altas => 32 °C ele emite três bipes curtos a cada intervalo de 30 minutos)
+    Buzzer ativo 3,3V --> Emissão de Alerta Sonoro (temperaturas baixas e normais permanece desligado, na faixa de 27 °C a 31,9 °C ele emite 1 bipe a cada intervalo de 1 minutos, servindo como aviso de temperatura e lembrete para o consumo d'agua. Já em temperaturaas altas => 32 °C ele emite 1 bipe curto a cada intervalo de 30 segundos)
     Transistor NPN BC337 --> acionamento do buzzeer
     Botão 1 Tactavel --> Interação com o usuario (Silenciar o boozzer, mas apenas na faixa de temperatura que ele se encontra no momento do acionamento, sempre que muda de faixa ele reinicia)
     Botâo 2 Tactavel --> Interação com o Usuario (1 click <2s Alterna as informações apresentadas no OLED; 1 click =>5s reinicia e reconfigura o sensor de temperatura e imprimi uma mensagem de reinicialização)
@@ -54,7 +59,36 @@ Hardware:
     2 Capacitores de 100 nF --> Desaclopamento da alimentação (1 para o conector do BME280 e 1 para o conector do OLED SSD1306)
     Capacitor de 10 µF --> Estabilização local da alimentação
     Headers fêmea 1×20 --> Conexão da Black Piill a PCB
-    
+
+## Foto do Projeto
+
+![Foto do Esquematico](docs/Imagens/Captura de tela 2026-12-15 141334.png) 
+
+![](docs/Imagens/Captura de tela 2026-12-15 141513.png) 
+
+![](docs/Imagens/Captura de tela 2026-12-15 141519.png)
+
+![](docs/Imagens/Captura de tela 2026-12-15 141525.png)
+
+![](docs/Imagens/Captura de tela 2026-12-15 141530.png)
+
+![](docs/Imagens/Captura de tela 2026-12-15 141535.png)
+
+![](docs/Imagens/Captura de tela 2026-12-15 141539.png)
+
+![](docs/Imagens/Captura de tela 2026-12-15 141544.png)
+
+![](docs/Imagens/Captura de tela 2026-12-15 141549.png)
+
+![](docs/Imagens/Captura de tela 2026-12-15 141600.png)
+
+ ## Foto da PCB
+
+![Foto da PCB](docs/Imagens/Captura de tela 2026-12-15 084452.png) 
+
+
+
+
 
 Ferramentas de Desenvolvimento:
 
@@ -66,27 +100,54 @@ Ferramentas de Desenvolvimento:
     OpenOCD
     Git e GitHub
     A decidir(Esquematico e PCB)
+    Cloude.ia
+    Chat Gpt.ia
+    DeepSeek.ia
 
 Organização do Repositorio:
 
-       estacao-monitoramento-ambiental/
+    estacao-monitoramento-ambiental/
+    │
+    ├── .gitignore
+    ├── README.md
+    │
     ├── docs/
+    │
     ├── firmware/
     │   ├── Makefile
     │   ├── main.c
     │   ├── startup.c
     │   ├── stm32f411-flash.ld
-    │   ├── armv7m/    (nucleo Cortex-M: registradores, SysTick)
-    │   ├── stm32/     (registradores e drivers do chip)
-    │   ├── bsp/       (clock e mapa de pinos da placa)
-    │   ├── hal/       (API estilo Arduino e barramento I2C)
-    │   ├── drivers/   (LEDs, botoes, buzzer, BME280 e SSD1306)
-    │   ├── app/       (indice de calor, alertas e telas)
-    │   └── tests/     (testes executados no PC)
-    ├── hardware/
-    │   ├── pcb/
-    │   └── schematic/
-    └── README.md
+    │   │
+    │   ├── armv7m/
+    │   │   ├── inc/
+    │   │   └── src/
+    │   │
+    │   ├── stm32/
+    │   │   ├── inc/
+    │   │   └── src/
+    │   │
+    │   ├── bsp/
+    │   │   ├── inc/
+    │   │   └── src/
+    │   │
+    │   ├── hal/
+    │   │   ├── inc/
+    │   │   └── src/
+    │   │
+    │   ├── drivers/
+    │   │   ├── inc/
+    │   │   └── src/
+    │   │
+    │   ├── app/
+    │   │   ├── inc/
+    │   │   └── src/
+    │   │
+    │   └── tests/
+    │
+    └── hardware/
+        ├── pcb/
+        └── schematic/
 
 Desenvolvimento:
 

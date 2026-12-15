@@ -213,7 +213,7 @@ int ui_show_waiting(void)
   ssd1306_puts("Aguardando");
 
   ssd1306_set_cursor(0, 4);
-  ssd1306_puts("leitura do sensor");
+  ssd1306_puts("Iniciando Sistema");
 
   return ssd1306_update();
 }
@@ -244,6 +244,22 @@ int ui_show_mute(void)
   ssd1306_scala_all("Mute!", 2U);
 
   return ssd1306_update();
+}
+
+int ui_show_water_alert(void)
+{
+    uint32_t w1 = 4U * (uint32_t)SSD1306_FONT_ADVANCE * 2U;
+    uint32_t w2 = 5U * (uint32_t)SSD1306_FONT_ADVANCE * 2U;
+
+    ssd1306_clear();
+
+    ssd1306_set_cursor((uint8_t)((SSD1306_WIDTH - w1) / 2U), 1U);
+    ssd1306_scala_all("Beba", 2U);
+
+    ssd1306_set_cursor((uint8_t)((SSD1306_WIDTH - w2) / 2U), 5U);
+    ssd1306_scala_all("Agua!", 2U);
+
+    return ssd1306_update();
 }
 
 int ui_show_error(int code)

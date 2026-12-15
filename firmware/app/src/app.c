@@ -80,7 +80,8 @@ static uint32_t g_boot_ms;        /* instante em que o sistema iniciou */
 static uint8_t g_booting;         /* 1 durante a inicializacao */
 static uint8_t g_boot_beeps;      /* quantos bipes de boot ja tocaram */
 static uint8_t g_pending_beeps;   /* alerta adiado ate o fim do boot */
-
+static uint32_t g_water_msg_until; /*guarda até quando a mensagem deverá permanecer na tela.*/
+static uint8_t g_water_msg_active; /*Indica se a mensagem está ativa.*/
 
 /****************************************************************************
  * Private Functions
@@ -212,7 +213,18 @@ static void app_render_ui(void)
 
       g_inicia_oled_impressao = INICIA_NONE;
     }
+  
+  if (g_water_msg_active != 0U)
+    {
+      if ((int32_t)(g_water_msg_until - millis()) > 0)
+        {
+          g_ssd1306_update_ret = ui_show_water_alert();
+          return;
+        }
 
+    g_water_msg_active = 0U;
+    }  
+    
   if (app_sensors_failed())
     {
       g_ssd1306_update_ret = ui_show_error(app_error_code());
@@ -264,6 +276,46 @@ static void app_render_ui(void)
     }
 }
 
+static void app_start_water_alert(uint8_t beeps)
+{
+    uint32_t on_ms = APP_BEEP_MS;
+    uint32_t off_ms = APP_BEEP_MS;
+
+    if (beeps == 0U)
+    {
+        return;
+    }
+
+    /* Faixa elevada: apenas um beep mais longo */
+    if (alerts_level() == ALERTS_HIGH)
+    {
+        beeps = 1U;
+        on_ms = APP_BEEP_HIGH_MS;
+    }
+
+    /* Inicia o buzzer */
+    buzzer_beep(beeps, on_ms, off_ms);
+
+    /* Duração da impressão */
+    g_water_msg_until = millis() + 5000U;
+    g_water_msg_active = 1U;
+    /* Atualiza o OLED imediatamente */
+    app_render_ui();
+}
+
+static void app_water_alert_task(uint32_t now)
+{
+    if (g_water_msg_active != 0U)
+    {
+        if ((int32_t)(now - g_water_msg_until) >= 0)
+        {
+            g_water_msg_active = 0U;
+            app_render_ui();
+        }
+    }
+}
+
+
 /* Fim de um ciclo com leitura valida dos dois sensores. */
 
 static void app_cycle_ok(void)
@@ -297,9 +349,9 @@ static void app_cycle_ok(void)
       buzzer_stop();
     }
   else if (beeps != 0U)
-    {
-      buzzer_beep(beeps, APP_BEEP_MS, APP_BEEP_MS);
-    }
+{
+    app_start_water_alert(beeps);
+}
 
   app_update_leds();
   app_render_ui();
@@ -419,6 +471,7 @@ static void app_buttons_task(uint32_t now)
         alerts_silence();
         buzzer_stop();
         g_pending_beeps = 0U;
+        g_water_msg_active = 0U;
         g_inicia_oled_impressao = INICIA_MUTE;
         g_inicia_ms = millis() + APP_MUTE_MSG_MS;
         app_render_ui();
@@ -494,9 +547,8 @@ static void app_boot_task(uint32_t now)
         {
           g_boot_beeps++;
           buzzer_beep(1U,
-                      g_boot_beeps == APP_BOOT_BEEP_COUNT
-                        ? APP_BOOT_LAST_BEEP_MS : APP_BOOT_FIRST_BEEP_MS,
-                      APP_BEEP_MS);
+            APP_BOOT_BEEP_MS,
+            APP_BEEP_MS);
         }
     }
   else if (elapsed >= APP_INICIA_MS + APP_BOOT_ALERT_GAP_MS)
@@ -504,10 +556,10 @@ static void app_boot_task(uint32_t now)
       g_booting = 0U;
       if (g_pending_beeps != 0U)
         {
-          buzzer_beep(g_pending_beeps, APP_BEEP_MS, APP_BEEP_MS);
+          app_start_water_alert(g_pending_beeps);
           g_pending_beeps = 0U;
+}
         }
-    }
 }
 void setup(void)
 {
@@ -539,23 +591,23 @@ void setup(void)
 
 void loop(void)
 {
-  uint32_t now = millis();
+    uint32_t now = millis();
 
-  app_buttons_task(now);
+    app_buttons_task(now);
 
-  if (g_measuring != 0U)
+    if (g_measuring != 0U)
     {
-      sensor_collect();
+        sensor_collect();
     }
-  else if ((uint32_t)(now - g_last_read_ms) >= APP_SENSOR_PERIOD_MS)
+    else if ((uint32_t)(now - g_last_read_ms) >= APP_SENSOR_PERIOD_MS)
     {
-      sensor_start();
+        sensor_start();
     }
 
-  app_boot_task(millis());
-  leds_task(now);
-  buzzer_task(millis());
+    now = millis();
 
-  leds_task(now);
-  buzzer_task(now);
+    app_boot_task(now);
+    app_water_alert_task(now);
+    leds_task(now);
+    buzzer_task(now);
 }
