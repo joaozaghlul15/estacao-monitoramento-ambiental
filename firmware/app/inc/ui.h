@@ -50,4 +50,10 @@ int ui_show_reconfig(void);
 
 int ui_show_error(int code);
 
+/* Lembrete "Beba Agua!" em letras grandes, ocupando a tela inteira:
+ * "Beba" em cima e "Agua!" embaixo, com o acento do A desenhado a mao
+ * (a fonte so tem ASCII). Mostrada sempre que o buzzer toca. */
+
+int ui_show_drink_water(void);
+
 #endif /* __APP_INC_UI_H */

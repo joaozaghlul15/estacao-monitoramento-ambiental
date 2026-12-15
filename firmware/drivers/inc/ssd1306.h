@@ -188,6 +188,34 @@ void ssd1306_putc(char c);
 void ssd1306_puts(const char *text);
 
 /****************************************************************************
+ * Name: ssd1306_puts_scaled
+ *
+ * Description:
+ *   Desenha um texto com a fonte 5x7 ampliada: cada pixel da fonte vira
+ *   um quadrado de scale x scale pixels. Nao usa nem muda o cursor de
+ *   texto e pode comecar em qualquer linha (nao precisa ser inicio de
+ *   pagina). Cada caractere avanca SSD1306_FONT_ADVANCE * scale pixels;
+ *   a coluna de espaco depois de cada um e apagada. O que passa da borda
+ *   da tela e cortado (nao ha quebra de linha). Caracteres sem desenho
+ *   na fonte saem como '?'.
+ *   Com scale 4 um caractere tem 20x28 pixels: cabem 5 por linha e duas
+ *   linhas na tela.
+ *
+ * Input Parameters:
+ *   x     - coluna em pixels do canto esquerdo do primeiro caractere
+ *   y     - linha em pixels do topo dos caracteres
+ *   text  - texto terminado em '\0' (NULL e ignorado)
+ *   scale - fator de ampliacao, 1 ou mais (0 e tratado como 1)
+ *
+ * Returned Value:
+ *   Nenhum.
+ *
+ ****************************************************************************/
+
+void ssd1306_puts_scaled(uint8_t x, uint8_t y, const char *text,
+                         uint8_t scale);
+
+/****************************************************************************
  * Name: ssd1306_update
  *
  * Description:
