@@ -229,12 +229,25 @@ O layout da placa de circuito impresso está armazenado em `hardware/pcb/`, em c
 
 ### Fotografias e Visualizações do Projeto
 
-No repositório, as capturas de tela e registros visuais encontram-se em `docs/Imagens/`:
+As capturas de tela e registros visuais encontram-se em `docs/Imagens/`.
 
-- **Esquemático:** `docs/Imagens/Captura de tela 2026-12-15 141334.png` e demais capturas de 141513 a 141600.
-- **PCB:** `docs/Imagens/Captura de tela 2026-12-15 084452.png`.
+#### Esquemático completo
 
-> **Nota:** Como este relatório foi gerado a partir do texto do `README.md`, as imagens locais de `docs/Imagens/...` não foram incorporadas diretamente aqui; caso exporte este documento para o repositório, mantenha os caminhos relativos ou insira as capturas correspondentes.
+![Esquemático completo](docs/Imagens/Captura%20de%20tela%202026-12-15%20141334.png)
+
+#### Blocos do esquemático
+
+| | |
+| --- | --- |
+| **Sensor de Temperatura (AHT20 + BMP280)**<br>![Sensor de Temperatura (AHT20 + BMP280)](docs/Imagens/Captura%20de%20tela%202026-12-15%20141513.png) | **Display OLED SSD1306**<br>![Display OLED SSD1306](docs/Imagens/Captura%20de%20tela%202026-12-15%20141519.png) |
+| **Buzzer**<br>![Buzzer](docs/Imagens/Captura%20de%20tela%202026-12-15%20141525.png) | **Botão 1**<br>![Botão 1](docs/Imagens/Captura%20de%20tela%202026-12-15%20141530.png) |
+| **Botão 2**<br>![Botão 2](docs/Imagens/Captura%20de%20tela%202026-12-15%20141549.png) | **LED Verde**<br>![LED Verde](docs/Imagens/Captura%20de%20tela%202026-12-15%20141535.png) |
+| **LED Vermelho**<br>![LED Vermelho](docs/Imagens/Captura%20de%20tela%202026-12-15%20141539.png) | **LED Amarelo**<br>![LED Amarelo](docs/Imagens/Captura%20de%20tela%202026-12-15%20141544.png) |
+| **Microcontrolador STM32F411**<br>![Microcontrolador STM32F411](docs/Imagens/Captura%20de%20tela%202026-12-15%20141600.png) |   |
+
+#### PCB
+
+![Layout da PCB](docs/Imagens/Captura%20de%20tela%202026-12-15%20084452.png)
 
 ## 8. Testes e Validação
 
